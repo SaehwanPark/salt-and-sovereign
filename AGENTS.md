@@ -1,17 +1,30 @@
 # AGENTS.md — 소금과 소버린 (Salt and Sovereign)
 
 브라우저 기반 2D 탑다운 샌드박스 항해 게임 (기획: [docs/project-proposal-20261218.md](docs/project-proposal-20261218.md), 구 가제: *Age of Free Sails*).
-현재 저장소는 코드 스캐폴딩 이전의 기획·설계 단계다.
+현재 저장소는 **Phase 1 MVP(지중해 코어 루프, v0.1.0)**가 구현·검증된 상태다.
 
 ## What (구조와 경계)
 
-예정된 소스 경계는 다음과 같다 (제안서 §3.2 기준):
+소스 경계는 다음과 같다:
 
-- `src/core/` — 엔진·DOM 비의존 순수 시뮬레이션 로직 (`economy/`, `diplomacy/`, `world/`, `combat/`)
-- `src/game/` — Phaser 3(또는 PixiJS) 렌더링·씬·스프라이트 래퍼 (시뮬레이션 수식 금지)
-- `src/ui/` — React/Svelte + Tailwind 오버레이 UI (교역소, 조선소, 주점, 외교판, HUD, 모달)
-- `src/data/` — 정적 JSON 데이터 (항구, 특산물, 선박, 인물, 세력, 항로 경유지)
+- `src/core/` — 엔진·DOM 비의존 순수 시뮬레이션 로직 (`data/`, `economy/`, `fleet/`, `world/`, `save/`)
+- `src/game/` — Phaser 3 렌더링·씬·해도/선박 절차적 텍스처 래퍼 (시뮬레이션 수식 금지)
+- `src/ui/` — React + Tailwind v4 오버레이 UI (`port/`, `hud/`, `modals/`, `components/`)
+- `src/audio/` — Web Audio API 절차적 환경음·효과음 합성
+- `src/storage/` — `localStorage` 및 JSON Export/Import 어댑터
+- `src/data/` — 정적 JSON 데이터 (항구 10, 교역품 8, 선박 5, 해상 경유지 그래프, 해안선 폴리곤)
+- `tests/` — Vitest 기반 코어 계약 단위 테스트
 - `CHANGELOG.md` — 변경 이력 및 `a.b.c` 버전 북키핑
+
+## 실행 및 검증 명령
+
+```bash
+npm run dev        # 로컬 개발 서버
+npm run typecheck  # TypeScript strict 검사
+npm run lint       # ESLint 검사
+npm run test       # Vitest 코어 계약 테스트
+npm run build      # 프로덕션 빌드
+```
 
 ## Why (핵심 제약)
 
