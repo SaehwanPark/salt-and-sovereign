@@ -1,9 +1,9 @@
 {
   "name": "salt-and-sovereign",
   "private": true,
-  "version": "0.3.0",
+  "version": "0.4.0",
   "type": "module",
-  "description": "Browser-based 2D top-down sandbox sailing game — Phase 1 Mediterranean MVP",
+  "description": "Browser-based 2D top-down sandbox sailing game — Phase 2 Dynamic Economy, Combat & Officers",
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
