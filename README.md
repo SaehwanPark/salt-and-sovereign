@@ -2,7 +2,7 @@
 
 지중해 10개 항구를 항해하며 바람을 읽고, 동적 시세 차익으로 부를 쌓아 기함 **갤리온**을 진수하는 브라우저 기반 2D 탑다운 샌드박스 항해 게임입니다.
 
-현재 **Phase 1 MVP (v0.1.0)**가 구현되어 있습니다. 기획 배경과 향후 로드맵은 [docs/project-proposal-20261218.md](docs/project-proposal-20261218.md)를 참고하세요.
+현재 **Phase 1 MVP (v0.2.1)**가 구현되어 있습니다. 기획 배경과 향후 로드맵은 [docs/project-proposal-20261218.md](docs/project-proposal-20261218.md)를 참고하세요.
 
 ## 주요 기능 (Phase 1 MVP)
 
@@ -39,4 +39,12 @@ npm run typecheck  # TypeScript strict 검사
 npm run lint       # ESLint 검사
 npm run test       # Vitest 코어 계약 테스트
 npm run build      # 프로덕션 빌드
+npm run mcp:build  # AI 자율 플레이테스트 MCP 번들 빌드
+npm run mcp:playtest # AI 자율 플레이테스트 MCP stdio 서버 실행 (--mode=player|inspector)
 ```
+
+## AI 자율 플레이테스트 모드
+
+- **Headless MCP 서버**: `npm run mcp:playtest` (기본 `player` fog-of-war 모드, `--mode=inspector`로 전 항구 실제 시세 QA 조회 가능). 설정 예시는 [mcp_config.example.json](mcp_config.example.json)을 참고하세요.
+- **브라우저 플레이테스트 모드**: 개발 서버 URL에 `?playtest=1` (선택: `&mode=inspector&seed=1234&port=lisbon`)을 붙이면 `window.__SALT_PLAYTEST__` 브리지와 상단 `PLAYTEST` 배지가 활성화됩니다.
+- **플레이테스터 스킬**: [.agents/skills/ai-playtester/SKILL.md](.agents/skills/ai-playtester/SKILL.md)를 통해 AI 에이전트가 페르소나별로 실제 플레이하고 수치 지표와 감상을 리포트할 수 있습니다.

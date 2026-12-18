@@ -28,6 +28,11 @@ import { SaveLoadModal } from './ui/modals/SaveLoadModal.tsx';
 import { TitleOverlay } from './ui/modals/TitleOverlay.tsx';
 import { PortOverlay } from './ui/port/PortOverlay.tsx';
 import type { PortTabId } from './ui/port/PortOverlay.tsx';
+import {
+  PlaytestSession,
+  mountBrowserPlaytestBridge,
+  parsePlaytestUrlConfig,
+} from './playtest/index.ts';
 
 interface ToastState {
   readonly id: number;
@@ -50,7 +55,28 @@ const ERROR_MESSAGES: Readonly<Record<string, string>> = {
 
 export function App() {
   const data = useMemo(() => loadStaticGameData(), []);
-  const initialState = useMemo(() => createInitialGameState(data), [data]);
+  const playtestConfig = useMemo(
+    () =>
+      typeof window !== 'undefined'
+        ? parsePlaytestUrlConfig(window.location.search)
+        : parsePlaytestUrlConfig(''),
+    [],
+  );
+  const initialState = useMemo(
+    () =>
+      createInitialGameState(
+        data,
+        playtestConfig.enabled
+          ? {
+              ...(playtestConfig.startingPortId !== undefined
+                ? { startingPortId: playtestConfig.startingPortId }
+                : {}),
+              ...(playtestConfig.seed !== undefined ? { seed: playtestConfig.seed } : {}),
+            }
+          : {},
+      ),
+    [data, playtestConfig],
+  );
 
   const [gameState, setGameState] = useState<GameState>(initialState);
   const [showTitle, setShowTitle] = useState(true);
@@ -69,6 +95,9 @@ export function App() {
   const sceneRef = useRef<WorldMapScene | null>(null);
   const toastTimerRef = useRef<number | null>(null);
   const toastIdRef = useRef(1);
+  const playtestSessionRef = useRef<PlaytestSession | null>(null);
+  const latestStateRef = useRef<GameState>(initialState);
+  latestStateRef.current = gameState;
 
   const showToast = useCallback((text: string, tone: 'info' | 'gold' | 'warning') => {
     const id = toastIdRef.current++;
@@ -169,19 +198,25 @@ export function App() {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [showHelpModal, showSaveModal, showToast]);
 
-  const handleNewGame = (startPortId: PortId) => {
-    soundEngine.unlock();
-    soundEngine.play('bell');
-    const fresh = createInitialGameState(data, { startingPortId: startPortId });
-    commitState(fresh);
-    setShowTitle(false);
-    setPortModalOpen(true);
-    setActiveTab('trade');
-    setHighlightedPortId(null);
-    sceneRef.current?.setTitleMode(false);
-    sceneRef.current?.focusShip();
-    saveToSlot('auto', fresh);
-  };
+  const handleNewGame = useCallback(
+    (startPortId: PortId, seed?: number) => {
+      soundEngine.unlock();
+      soundEngine.play('bell');
+      const fresh = createInitialGameState(data, {
+        startingPortId: startPortId,
+        ...(seed !== undefined ? { seed } : {}),
+      });
+      commitState(fresh);
+      setShowTitle(false);
+      setPortModalOpen(true);
+      setActiveTab('trade');
+      setHighlightedPortId(null);
+      sceneRef.current?.setTitleMode(false);
+      sceneRef.current?.focusShip();
+      saveToSlot('auto', fresh);
+    },
+    [commitState, data],
+  );
 
   const handleContinue = () => {
     soundEngine.unlock();
@@ -386,6 +421,97 @@ export function App() {
 
   const hasSave = useMemo(() => hasAnyValidSave(data), [data]);
 
+  const playtestHandlersRef = useRef({
+    handleNewGame,
+    handleBuy,
+    handleSell,
+    handleBuyShip,
+    handleRepair,
+    handleBuySupply,
+    handleAdjustCrew,
+    handleRest,
+    handleSetSail,
+    handlePlotPort,
+    handlePlotSeaPoint,
+    handleClearRoute,
+    handleSpeedChange,
+  });
+  playtestHandlersRef.current = {
+    handleNewGame,
+    handleBuy,
+    handleSell,
+    handleBuyShip,
+    handleRepair,
+    handleBuySupply,
+    handleAdjustCrew,
+    handleRest,
+    handleSetSail,
+    handlePlotPort,
+    handlePlotSeaPoint,
+    handleClearRoute,
+    handleSpeedChange,
+  };
+
+  useEffect(() => {
+    if (!playtestConfig.enabled) return;
+    const session = new PlaytestSession({
+      data,
+      visibility: playtestConfig.visibility,
+      ...(playtestConfig.startingPortId !== undefined
+        ? { startingPortId: playtestConfig.startingPortId }
+        : {}),
+      ...(playtestConfig.seed !== undefined ? { seed: playtestConfig.seed } : {}),
+    });
+    playtestSessionRef.current = session;
+
+    const unmount = mountBrowserPlaytestBridge({
+      version: '1',
+      visibility: playtestConfig.visibility,
+      getState: () => latestStateRef.current,
+      observe: () => {
+        session.syncExternalState(latestStateRef.current);
+        return session.observe();
+      },
+      startNewGame: (portId, seed) => {
+        playtestHandlersRef.current.handleNewGame(
+          portId ?? playtestConfig.startingPortId ?? ('lisbon' as PortId),
+          seed ?? playtestConfig.seed,
+        );
+      },
+      setTab: (tab) => setActiveTab(tab),
+      peekMap: () => setPortModalOpen(false),
+      reopenPort: () => setPortModalOpen(true),
+      buy: (goodId, qty) => playtestHandlersRef.current.handleBuy(goodId, qty),
+      sell: (goodId, qty) => playtestHandlersRef.current.handleSell(goodId, qty),
+      buyShip: (shipId) => playtestHandlersRef.current.handleBuyShip(shipId),
+      repair: (points) => playtestHandlersRef.current.handleRepair(points),
+      buySupply: (kind, qty) => playtestHandlersRef.current.handleBuySupply(kind, qty),
+      adjustCrew: (delta) => playtestHandlersRef.current.handleAdjustCrew(delta),
+      rest: () => playtestHandlersRef.current.handleRest(),
+      setSail: () => playtestHandlersRef.current.handleSetSail(),
+      sailToPort: (portId) => playtestHandlersRef.current.handlePlotPort(portId),
+      sailToPoint: (worldX, worldY) =>
+        playtestHandlersRef.current.handlePlotSeaPoint(worldX, worldY),
+      clearRoute: () => playtestHandlersRef.current.handleClearRoute(),
+      dock: () => sceneRef.current?.tryDockNearest(),
+      setSpeed: (scale) => playtestHandlersRef.current.handleSpeedChange(scale),
+      recordNote: (category, sentiment, text) => {
+        session.syncExternalState(latestStateRef.current);
+        return session.recordNote(category, sentiment, text);
+      },
+      getNotes: () => session.getNotes(),
+      getReport: () => {
+        session.syncExternalState(latestStateRef.current);
+        return session.getReport();
+      },
+    });
+
+    return () => {
+      playtestSessionRef.current = null;
+      unmount();
+    };
+  }, [data, playtestConfig]);
+
   return (
     <div className="relative w-full h-full overflow-hidden bg-[#0b1c2c]">
       {/* Live Phaser 3 Mediterranean Canvas */}
@@ -457,6 +583,16 @@ export function App() {
         />
       )}
       {showHelpModal && <HelpCreditsModal onClose={() => setShowHelpModal(false)} />}
+
+      {/* Subtle indicator when ?playtest=1 mode is active */}
+      {playtestConfig.enabled && (
+        <div
+          className="fixed top-14 right-3 z-50 px-2.5 py-0.5 rounded-full text-[10px] font-bold tracking-wider uppercase bg-[#0d3b3e]/90 text-[#b7f3ec] border border-[#5ec2b7]/70 pointer-events-none select-none shadow"
+          title={`Playtest bridge active (${playtestConfig.visibility})`}
+        >
+          PLAYTEST · {playtestConfig.visibility}
+        </div>
+      )}
 
       {/* Floating toast notification */}
       {toast && (

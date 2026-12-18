@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "salt-playtest": {
+      "command": "node",
+      "args": ["scripts/playtest-mcp.mjs", "--mode=player"]
+    }
+  }
+}

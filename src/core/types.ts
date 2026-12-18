@@ -211,7 +211,7 @@ export interface GameState {
 }
 
 export const WORLD_CONSTANTS = {
-  APP_VERSION: '0.2.0',
+  APP_VERSION: '0.2.1',
   SCHEMA_VERSION: 1,
   DAYS_PER_SECOND_AT_1X: 0.35,
   DOCK_RADIUS: 42,
