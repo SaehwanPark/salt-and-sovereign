@@ -131,6 +131,47 @@ export function BookIcon({ className = 'w-4 h-4' }: IconProps) {
   );
 }
 
+export function GobletIcon({ className = 'w-4 h-4' }: IconProps) {
+  return (
+    <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M8 22h8" />
+      <path d="M12 15v7" />
+      <path d="M6 3h12l-1 6a5 5 0 0 1-10 0L6 3Z" />
+      <path d="M7.5 7h9" />
+    </svg>
+  );
+}
+
+export function OfficerPortrait({
+  initials,
+  tone,
+  isHistorical,
+  className = 'w-11 h-11',
+}: {
+  readonly initials: string;
+  readonly tone: string;
+  readonly isHistorical: boolean;
+  readonly className?: string;
+}) {
+  // Unified classical sepia medallion frame for visual consistency across all characters.
+  return (
+    <div
+      className={`rounded-lg border-2 ${
+        isHistorical ? 'border-[#c89f52]' : 'border-[#8a6d3b]/70'
+      } flex items-center justify-center shrink-0 relative overflow-hidden shadow-inner ${className}`}
+      style={{
+        background: `radial-gradient(circle at 35% 30%, ${tone}, #1c150c 90%)`,
+        filter: 'sepia(0.22) contrast(1.06)',
+      }}
+    >
+      <div className="absolute inset-0.5 rounded border border-[#f5ebd4]/20 pointer-events-none" />
+      <span className="font-display font-bold text-sm text-[#f7ecd3] tracking-wider drop-shadow">
+        {initials}
+      </span>
+    </div>
+  );
+}
+
 export function GoodGlyph({ icon, className = 'w-5 h-5' }: { readonly icon: string; readonly className?: string }) {
   const palette: Readonly<Record<string, { bg: string; fg: string; label: string }>> = {
     salt: { bg: '#e8eef0', fg: '#395566', label: 'S' },

@@ -1,5 +1,8 @@
 import { clamp } from '../geometry.ts';
 import { getUsedCargo, advanceMarketsOneDay } from '../economy/market.ts';
+import { advanceWorldEventsOneDay } from '../economy/events.ts';
+import { getDefaultCabins, getEffectiveShipStats } from './cabins.ts';
+import { rollTavernOffers } from './officers.ts';
 import { err, ok, WORLD_CONSTANTS } from '../types.ts';
 import type { GameState, Result, ShipDef, ShipId, StaticGameData } from '../types.ts';
 
@@ -35,8 +38,10 @@ export function buyShip(
   if (targetShipId === state.ship.shipId) return err('SAME_SHIP');
   if (!port.availableShips.includes(targetShipId)) return err('SHIP_NOT_AVAILABLE');
 
+  const defaultCabins = getDefaultCabins(targetShip);
+  const nextStats = getEffectiveShipStats(targetShip, defaultCabins);
   const usedCargo = getUsedCargo(state.ship.cargo, data);
-  if (usedCargo > targetShip.maxCargo) return err('CARGO_TOO_HEAVY');
+  if (usedCargo > nextStats.maxCargo) return err('CARGO_TOO_HEAVY');
 
   const tradeInValue = getShipTradeInValue(currentShip, state.ship.hull);
   const netCost = Math.max(0, targetShip.price - tradeInValue);
@@ -45,7 +50,7 @@ export function buyShip(
   const nextCrew = clamp(
     Math.max(state.ship.crew, targetShip.minCrew),
     targetShip.minCrew,
-    targetShip.maxCrew,
+    nextStats.maxCrew,
   );
   const isGalleon = targetShipId === WORLD_CONSTANTS.GOAL_SHIP_ID;
 
@@ -57,6 +62,7 @@ export function buyShip(
       shipId: targetShipId,
       hull: targetShip.maxHull,
       crew: nextCrew,
+      cabins: defaultCabins,
       morale: Math.min(100, state.ship.morale + 10),
     },
     stats: {
@@ -176,10 +182,11 @@ export function adjustCrew(
   if (state.status.kind !== 'docked') return err('NOT_DOCKED');
   const shipDef = data.shipsById.get(state.ship.shipId);
   if (!shipDef) return err('UNKNOWN_SHIP');
+  const effective = getEffectiveShipStats(shipDef, state.ship.cabins);
   const change = Math.trunc(delta);
   if (change === 0) return err('INVALID_QUANTITY');
   const nextCrew = state.ship.crew + change;
-  if (nextCrew < shipDef.minCrew || nextCrew > shipDef.maxCrew) {
+  if (nextCrew < shipDef.minCrew || nextCrew > effective.maxCrew) {
     return err('CREW_OUT_OF_RANGE');
   }
   const cost = change > 0 ? change * WORLD_CONSTANTS.CREW_HIRE_COST : 0;
@@ -210,21 +217,56 @@ export function adjustCrew(
 
 export function restAtPort(
   state: GameState,
+  data?: StaticGameData,
 ): Result<{ readonly state: GameState; readonly cost: number }, FleetError> {
   if (state.status.kind !== 'docked') return err('NOT_DOCKED');
   const cost = state.ship.crew * WORLD_CONSTANTS.REST_COST_PER_CREW;
   if (state.ducats < cost) return err('INSUFFICIENT_FUNDS');
   const nextDay = state.day + 1;
+
+  let worldEvents = state.worldEvents;
+  let rumors = state.rumors;
+  let rngState = state.rngState;
+  let nextEventId = state.nextEventId;
+  let nextRumorId = state.nextRumorId;
+  let tavernOffersByPort = state.tavernOffersByPort;
+  let tavernRefreshDay = state.tavernRefreshDay;
+
+  if (data) {
+    const evStep = advanceWorldEventsOneDay(
+      { worldEvents, rumors, rngState, nextEventId, nextRumorId, day: nextDay },
+      data,
+    );
+    worldEvents = evStep.worldEvents;
+    rumors = evStep.rumors;
+    rngState = evStep.rngState;
+    nextEventId = evStep.nextEventId;
+    nextRumorId = evStep.nextRumorId;
+    if (nextDay - tavernRefreshDay >= WORLD_CONSTANTS.TAVERN_REFRESH_DAYS) {
+      const rolled = rollTavernOffers(data, rngState, state.hiredOfficerIds);
+      tavernOffersByPort = rolled.offers;
+      rngState = rolled.rngState;
+      tavernRefreshDay = nextDay;
+    }
+  }
+
   return ok({
     state: {
       ...state,
+      rngState,
       day: nextDay,
       ducats: state.ducats - cost,
       ship: {
         ...state.ship,
         morale: Math.min(100, state.ship.morale + WORLD_CONSTANTS.REST_MORALE_GAIN),
       },
-      markets: advanceMarketsOneDay(state.markets, nextDay),
+      worldEvents,
+      rumors,
+      tavernOffersByPort,
+      tavernRefreshDay,
+      nextEventId,
+      nextRumorId,
+      markets: advanceMarketsOneDay(state.markets, nextDay, worldEvents),
       recentLog: [
         {
           id: state.nextLogId,

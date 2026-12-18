@@ -1,0 +1,140 @@
+[
+  {
+    "id": "vasco_da_gama",
+    "name": "바스코 다 가마",
+    "englishName": "Vasco da Gama",
+    "role": "navigator",
+    "origin": "포르투갈 · 실존 인물",
+    "isHistorical": true,
+    "hireCost": 650,
+    "preferredPortIds": ["lisbon", "seville"],
+    "portraitInitials": "VG",
+    "portraitTone": "#284b63",
+    "description": "험난한 원양의 바람을 읽는 전설적인 항해가입니다. 항속과 풍향 대응력을 높여 줍니다.",
+    "bonuses": {
+      "speedPct": 12,
+      "windEffPct": 10
+    }
+  },
+  {
+    "id": "francis_drake",
+    "name": "프랜시스 드레이크",
+    "englishName": "Francis Drake",
+    "role": "gunner",
+    "origin": "잉글랜드 · 실존 인물",
+    "isHistorical": true,
+    "hireCost": 720,
+    "preferredPortIds": ["lisbon", "valencia", "marseille"],
+    "portraitInitials": "FD",
+    "portraitTone": "#6e2c2c",
+    "description": "날카로운 포격 전술로 이름을 떨친 선장입니다. 현측 포격 피해와 도주 판단을 강화합니다.",
+    "bonuses": {
+      "cannonDamagePct": 18,
+      "fleeBonusPct": 15
+    }
+  },
+  {
+    "id": "ibn_battuta",
+    "name": "이븐 바투타",
+    "englishName": "Ibn Battuta",
+    "role": "quartermaster",
+    "origin": "모로코 · 실존 인물",
+    "isHistorical": true,
+    "hireCost": 580,
+    "preferredPortIds": ["tunis", "alexandria", "valencia"],
+    "portraitInitials": "IB",
+    "portraitTone": "#3a5a40",
+    "description": "세 대륙의 시장을 누빈 대여행가입니다. 흥정과 보급 절감에 탁월합니다.",
+    "bonuses": {
+      "buyDiscountPct": 6,
+      "supplySavePct": 15
+    }
+  },
+  {
+    "id": "zheng_he",
+    "name": "정화",
+    "englishName": "Zheng He",
+    "role": "navigator",
+    "origin": "명나라 · 실존 인물",
+    "isHistorical": true,
+    "hireCost": 820,
+    "preferredPortIds": ["alexandria", "venice"],
+    "portraitInitials": "ZH",
+    "portraitTone": "#6d4c1c",
+    "description": "거대 보선 함대를 이끈 제독입니다. 대규모 보급 관리와 항해 효율을 극대화합니다.",
+    "bonuses": {
+      "supplySavePct": 22,
+      "speedPct": 8,
+      "sellBonusPct": 4
+    }
+  },
+  {
+    "id": "alice_contarini",
+    "name": "알리체 콘타리니",
+    "englishName": "Alice Contarini",
+    "role": "quartermaster",
+    "origin": "베네치아 · 가상 인물",
+    "isHistorical": false,
+    "hireCost": 460,
+    "preferredPortIds": ["venice", "genoa", "ragusa"],
+    "portraitInitials": "AC",
+    "portraitTone": "#4a3b6b",
+    "description": "무라노 상단 출신의 재무 서기입니다. 교역품 매입·매각 조건을 세밀하게 개선합니다.",
+    "bonuses": {
+      "buyDiscountPct": 5,
+      "sellBonusPct": 6
+    }
+  },
+  {
+    "id": "lorenzo_ferri",
+    "name": "로렌초 페리",
+    "englishName": "Lorenzo Ferri",
+    "role": "gunner",
+    "origin": "제노바 · 가상 인물",
+    "isHistorical": false,
+    "hireCost": 480,
+    "preferredPortIds": ["genoa", "naples", "ragusa"],
+    "portraitInitials": "LF",
+    "portraitTone": "#3d405b",
+    "description": "제노바 공화국 조선소 출신의 포술장입니다. 대포 장전과 명중 보정에 능숙합니다.",
+    "bonuses": {
+      "cannonDamagePct": 14,
+      "windEffPct": 6
+    }
+  },
+  {
+    "id": "tariq_al_rashid",
+    "name": "타리크 알 라시드",
+    "englishName": "Tariq al-Rashid",
+    "role": "boatswain",
+    "origin": "튀니스 · 가상 인물",
+    "isHistorical": false,
+    "hireCost": 510,
+    "preferredPortIds": ["tunis", "naples", "alexandria"],
+    "portraitInitials": "TR",
+    "portraitTone": "#5c3d2e",
+    "description": "북아프리카 연안에서 백병전을 지휘해 온 갑판장입니다. 접현전 전투력과 사기 유지를 담당합니다.",
+    "bonuses": {
+      "boardingPowerPct": 22,
+      "supplySavePct": 8
+    }
+  },
+  {
+    "id": "catalina_navarro",
+    "name": "카탈리나 나바로",
+    "englishName": "Catalina Navarro",
+    "role": "boatswain",
+    "origin": "카스티야 · 가상 인물",
+    "isHistorical": false,
+    "hireCost": 540,
+    "preferredPortIds": ["seville", "valencia", "marseille"],
+    "portraitInitials": "CN",
+    "portraitTone": "#7b3f3f",
+    "description": "거친 선원들을 단숨에 장악하는 베테랑 갑판장입니다. 나포 전투와 급선회에 강합니다.",
+    "bonuses": {
+      "boardingPowerPct": 16,
+      "fleeBonusPct": 12,
+      "speedPct": 6
+    }
+  }
+]

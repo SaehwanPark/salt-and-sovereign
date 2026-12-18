@@ -1,12 +1,13 @@
 import { useEffect } from 'react';
-import type { GameState, GoodId, PortId, ShipId, StaticGameData } from '../../core/index.ts';
-import { AnchorIcon, BookIcon, CoinIcon, HammerIcon, ShipIcon, WheatIcon } from '../components/Icons.tsx';
+import type { CabinAllocation, GameState, GoodId, OfficerId, PortId, ShipId, StaticGameData } from '../../core/index.ts';
+import { AnchorIcon, BookIcon, CoinIcon, GobletIcon, HammerIcon, ShipIcon, WheatIcon } from '../components/Icons.tsx';
 import { LedgerTab } from './LedgerTab.tsx';
 import { ShipyardTab } from './ShipyardTab.tsx';
 import { SuppliesTab } from './SuppliesTab.tsx';
+import { TavernTab } from './TavernTab.tsx';
 import { TradeTab } from './TradeTab.tsx';
 
-export type PortTabId = 'trade' | 'shipyard' | 'supplies' | 'ledger';
+export type PortTabId = 'trade' | 'shipyard' | 'supplies' | 'tavern' | 'ledger';
 
 interface PortOverlayProps {
   readonly state: GameState;
@@ -18,9 +19,12 @@ interface PortOverlayProps {
   readonly onSell: (goodId: GoodId, qty: number) => void;
   readonly onRepair: (points?: number) => void;
   readonly onBuyShip: (shipId: ShipId) => void;
+  readonly onRefitCabins: (cabins: CabinAllocation) => void;
   readonly onBuySupply: (kind: 'food' | 'water', qty: number) => void;
   readonly onAdjustCrew: (delta: number) => void;
   readonly onRest: () => void;
+  readonly onHireOfficer: (officerId: OfficerId) => void;
+  readonly onDismissOfficer: (officerId: OfficerId) => void;
   readonly onHighlightPort: (portId: PortId) => void;
   readonly onSailToPort: (portId: PortId) => void;
   readonly onPeekMap: () => void;
@@ -31,7 +35,8 @@ const TABS: readonly { readonly id: PortTabId; readonly label: string; readonly 
   { id: 'trade', label: '교역소', keyHint: '1' },
   { id: 'shipyard', label: '조선소', keyHint: '2' },
   { id: 'supplies', label: '보급 · 선원', keyHint: '3' },
-  { id: 'ledger', label: '항해 장부', keyHint: '4' },
+  { id: 'tavern', label: '주점 · 인물', keyHint: '4' },
+  { id: 'ledger', label: '항해 장부', keyHint: '5' },
 ];
 
 export function PortOverlay({
@@ -44,9 +49,12 @@ export function PortOverlay({
   onSell,
   onRepair,
   onBuyShip,
+  onRefitCabins,
   onBuySupply,
   onAdjustCrew,
   onRest,
+  onHireOfficer,
+  onDismissOfficer,
   onHighlightPort,
   onSailToPort,
   onPeekMap,
@@ -60,7 +68,8 @@ export function PortOverlay({
       if (e.key === '1') onTabChange('trade');
       else if (e.key === '2') onTabChange('shipyard');
       else if (e.key === '3') onTabChange('supplies');
-      else if (e.key === '4') onTabChange('ledger');
+      else if (e.key === '4') onTabChange('tavern');
+      else if (e.key === '5') onTabChange('ledger');
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
@@ -76,6 +85,8 @@ export function PortOverlay({
         return <HammerIcon className="w-3.5 h-3.5" />;
       case 'supplies':
         return <WheatIcon className="w-3.5 h-3.5" />;
+      case 'tavern':
+        return <GobletIcon className="w-3.5 h-3.5" />;
       case 'ledger':
         return <BookIcon className="w-3.5 h-3.5" />;
     }
@@ -161,6 +172,7 @@ export function PortOverlay({
               portId={portId}
               onRepair={onRepair}
               onBuyShip={onBuyShip}
+              onRefitCabins={onRefitCabins}
             />
           )}
           {activeTab === 'supplies' && (
@@ -170,6 +182,17 @@ export function PortOverlay({
               onBuySupply={onBuySupply}
               onAdjustCrew={onAdjustCrew}
               onRest={onRest}
+            />
+          )}
+          {activeTab === 'tavern' && (
+            <TavernTab
+              state={state}
+              data={data}
+              portId={portId}
+              onHireOfficer={onHireOfficer}
+              onDismissOfficer={onDismissOfficer}
+              onHighlightPort={onHighlightPort}
+              onSailToPort={onSailToPort}
             />
           )}
           {activeTab === 'ledger' && (

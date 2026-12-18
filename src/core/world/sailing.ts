@@ -1,6 +1,9 @@
 import { clamp, distance, isShipBlocked, lerpAngle, normalizeAngle } from '../geometry.ts';
 import { randomRange } from '../rng.ts';
 import { advanceMarketsOneDay, getUsedCargo, recordPortLedger } from '../economy/market.ts';
+import { advanceWorldEventsOneDay } from '../economy/events.ts';
+import { getEffectiveShipStats } from '../fleet/cabins.ts';
+import { computeOfficerBonuses, rollTavernOffers } from '../fleet/officers.ts';
 import { err, ok, WORLD_CONSTANTS } from '../types.ts';
 import type {
   GameState,
@@ -54,9 +57,11 @@ export function getSupplyConsumptionPerDay(state: GameState, data: StaticGameDat
   const shipDef = data.shipsById.get(state.ship.shipId);
   const shipFactor = shipDef?.foodPerDay ?? 1;
   const crew = Math.max(1, state.ship.crew);
+  const officerBonus = computeOfficerBonuses(state.hiredOfficerIds, data);
+  const saveMul = 1 - officerBonus.supplySavePct / 100;
   return {
-    foodPerDay: crew * WORLD_CONSTANTS.RESUPPLY_FOOD_PER_CREW_DAY * (0.6 + shipFactor * 0.4),
-    waterPerDay: crew * WORLD_CONSTANTS.RESUPPLY_WATER_PER_CREW_DAY * (0.6 + shipFactor * 0.4),
+    foodPerDay: crew * WORLD_CONSTANTS.RESUPPLY_FOOD_PER_CREW_DAY * (0.6 + shipFactor * 0.4) * saveMul,
+    waterPerDay: crew * WORLD_CONSTANTS.RESUPPLY_WATER_PER_CREW_DAY * (0.6 + shipFactor * 0.4) * saveMul,
   };
 }
 
@@ -170,14 +175,18 @@ export function advanceSailingStep(
     nextHeading = lerpAngle(state.ship.headingRad, input.desiredHeadingRad, clamp(turnRate * dt, 0, 1));
   }
 
-  const windSpeedFactor = computeWindEfficiency(nextHeading, state.wind, shipDef.windEfficiency);
-  const cargoLoadRatio = clamp(getUsedCargo(state.ship.cargo, data) / Math.max(1, shipDef.maxCargo), 0, 1);
+  const officerBonus = computeOfficerBonuses(state.hiredOfficerIds, data);
+  const effectiveWindEff = shipDef.windEfficiency * (1 + officerBonus.windEffPct / 100);
+  const windSpeedFactor = computeWindEfficiency(nextHeading, state.wind, effectiveWindEff);
+  const effectiveStats = getEffectiveShipStats(shipDef, state.ship.cabins);
+  const cargoLoadRatio = clamp(getUsedCargo(state.ship.cargo, data) / Math.max(1, effectiveStats.maxCargo), 0, 1);
   const loadFactor = 1 - cargoLoadRatio * 0.16;
   const crewFactor =
     state.ship.crew >= shipDef.minCrew ? 1 : clamp(state.ship.crew / Math.max(1, shipDef.minCrew), 0.55, 1);
   const hullFactor = state.ship.hull > 20 ? 1 : 0.78;
+  const speedBonusMul = 1 + officerBonus.speedPct / 100;
 
-  const moveSpeed = shipDef.speed * windSpeedFactor * loadFactor * crewFactor * hullFactor * throttle * turnFactor;
+  const moveSpeed = shipDef.speed * speedBonusMul * windSpeedFactor * loadFactor * crewFactor * hullFactor * throttle * turnFactor;
   const dx = Math.cos(nextHeading) * moveSpeed * dt;
   const dy = Math.sin(nextHeading) * moveSpeed * dt;
 
@@ -239,10 +248,54 @@ export function advanceSailingStep(
   }
 
   const evolved = evolveWind(state.wind, state.rngState, dayAdvanced, dtDays);
+  let nextRngState = evolved.rngState;
   let nextMarkets = state.markets;
+  let nextWorldEvents = state.worldEvents;
+  let nextRumors = state.rumors;
+  let nextEventId = state.nextEventId;
+  let nextRumorId = state.nextRumorId;
+  let nextTavernOffers = state.tavernOffersByPort;
+  let nextTavernRefreshDay = state.tavernRefreshDay;
+  let nextRecentLog = state.recentLog;
+  let nextLogId = state.nextLogId;
+
   if (dayAdvanced) {
     for (let d = 1; d <= wholeDays; d++) {
-      nextMarkets = advanceMarketsOneDay(nextMarkets, state.day + d);
+      const targetDay = state.day + d;
+      const evStep = advanceWorldEventsOneDay(
+        {
+          worldEvents: nextWorldEvents,
+          rumors: nextRumors,
+          rngState: nextRngState,
+          nextEventId,
+          nextRumorId,
+          day: targetDay,
+        },
+        data,
+      );
+      nextWorldEvents = evStep.worldEvents;
+      nextRumors = evStep.rumors;
+      nextRngState = evStep.rngState;
+      nextEventId = evStep.nextEventId;
+      nextRumorId = evStep.nextRumorId;
+      if (evStep.spawnedEvent) {
+        nextRecentLog = [
+          {
+            id: nextLogId++,
+            day: targetDay,
+            text: `[소식] ${evStep.spawnedEvent.description}`,
+            tone: evStep.spawnedEvent.priceMultiplier > 1 ? ('warning' as const) : ('gold' as const),
+          },
+          ...nextRecentLog,
+        ].slice(0, 20);
+      }
+      if (targetDay - nextTavernRefreshDay >= WORLD_CONSTANTS.TAVERN_REFRESH_DAYS) {
+        const rolled = rollTavernOffers(data, nextRngState, state.hiredOfficerIds);
+        nextTavernOffers = rolled.offers;
+        nextRngState = rolled.rngState;
+        nextTavernRefreshDay = targetDay;
+      }
+      nextMarkets = advanceMarketsOneDay(nextMarkets, targetDay, nextWorldEvents);
     }
   }
 
@@ -252,11 +305,19 @@ export function advanceSailingStep(
 
   let nextState: GameState = {
     ...state,
-    rngState: evolved.rngState,
+    rngState: nextRngState,
     day: nextDay,
     dayProgress: nextDayProgress,
     wind: evolved.wind,
     markets: nextMarkets,
+    worldEvents: nextWorldEvents,
+    rumors: nextRumors,
+    tavernOffersByPort: nextTavernOffers,
+    tavernRefreshDay: nextTavernRefreshDay,
+    nextEventId,
+    nextRumorId,
+    recentLog: nextRecentLog,
+    nextLogId,
     ship: {
       ...state.ship,
       x: nextX,
@@ -303,7 +364,7 @@ export function advanceSailingStep(
         },
         status: { kind: 'docked', portId: rescuePort.id },
         ledger: portMarket
-          ? recordPortLedger(nextState.ledger, rescuePort.id, nextState.day, portMarket)
+          ? recordPortLedger(nextState.ledger, rescuePort.id, nextState.day, portMarket, nextState.worldEvents)
           : nextState.ledger,
         stats: {
           ...nextState.stats,
@@ -353,7 +414,7 @@ export function dockAtPort(
     ship: { ...state.ship, x: port.x, y: port.y },
     status: { kind: 'docked', portId },
     ledger: portMarket
-      ? recordPortLedger(state.ledger, portId, state.day, portMarket)
+      ? recordPortLedger(state.ledger, portId, state.day, portMarket, state.worldEvents)
       : state.ledger,
     stats: { ...state.stats, portsVisited: visited },
     recentLog: [

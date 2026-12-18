@@ -15,3 +15,13 @@ export function randomRange(
   const res = nextRandom(state);
   return { state: res.state, value: min + (max - min) * res.value };
 }
+
+export function randomInt(
+  state: number,
+  minInclusive: number,
+  maxInclusive: number,
+): { readonly state: number; readonly value: number } {
+  const res = nextRandom(state);
+  const span = Math.max(1, maxInclusive - minInclusive + 1);
+  return { state: res.state, value: minInclusive + Math.floor(res.value * span) };
+}

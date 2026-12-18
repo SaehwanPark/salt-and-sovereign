@@ -1,19 +1,26 @@
 import { createInitialMarkets } from '../economy/market.ts';
+import { getDefaultCabins } from '../fleet/cabins.ts';
+import { rollTavernOffers } from '../fleet/officers.ts';
 import { err, ok, WORLD_CONSTANTS } from '../types.ts';
 import type {
+  CabinAllocation,
   CargoLot,
   GameState,
   GoodId,
   LedgerEntry,
   LogMessage,
   MarketEntry,
+  OfficerId,
   PortId,
   PriceCause,
   PriceSnapshot,
   Result,
   ShipId,
   StaticGameData,
+  TavernRumor,
   VoyageStatus,
+  WorldEvent,
+  WorldEventKind,
 } from '../types.ts';
 
 export interface SaveEnvelope {
@@ -46,7 +53,26 @@ const VALID_CAUSES = new Set<string>([
   'shortage',
   'surplus',
   'high_demand',
+  'season_high',
+  'season_low',
+  'event_surge',
+  'event_drop',
   'normal',
+]);
+
+const VALID_EVENT_KINDS = new Set<string>([
+  'drought',
+  'storm',
+  'plague',
+  'bumper_harvest',
+  'festival',
+]);
+
+const VALID_RUMOR_KINDS = new Set<string>([
+  'event',
+  'shortage',
+  'opportunity',
+  'season',
 ]);
 
 const VALID_TONES = new Set<string>(['info', 'gold', 'warning']);
@@ -83,11 +109,12 @@ export function validateSaveEnvelope(
   if (typeof raw.schemaVersion !== 'number' || !Number.isInteger(raw.schemaVersion)) {
     return err('schemaVersion 필드가 누락되었거나 정수가 아닙니다.');
   }
-  if (raw.schemaVersion !== WORLD_CONSTANTS.SCHEMA_VERSION) {
+  if (raw.schemaVersion !== 1 && raw.schemaVersion !== WORLD_CONSTANTS.SCHEMA_VERSION) {
     return err(
       `지원하지 않는 세이브 버전입니다 (파일: v${raw.schemaVersion}, 현재: v${WORLD_CONSTANTS.SCHEMA_VERSION}).`,
     );
   }
+  const isLegacyV1 = raw.schemaVersion === 1;
   if (typeof raw.appVersion !== 'string' || raw.appVersion.trim().length === 0) {
     return err('appVersion 메타 정보가 누락되었습니다.');
   }
@@ -112,6 +139,7 @@ export function validateSaveEnvelope(
   if (typeof s.ship.shipId !== 'string' || !data.shipsById.has(s.ship.shipId as ShipId)) {
     return err(`알 수 없는 선박 ID입니다: ${String(s.ship.shipId)}`);
   }
+  const shipDef = data.shipsById.get(s.ship.shipId as ShipId)!;
   if (
     !isFiniteNum(s.ship.x) ||
     !isFiniteNum(s.ship.y) ||
@@ -123,6 +151,23 @@ export function validateSaveEnvelope(
     !isFiniteNum(s.ship.water)
   ) {
     return err('선박 수치 필드가 손상되었습니다.');
+  }
+  let cabins: CabinAllocation = getDefaultCabins(shipDef);
+  if (!isLegacyV1 && s.ship.cabins !== undefined) {
+    if (
+      !isRecord(s.ship.cabins) ||
+      !isFiniteNum(s.ship.cabins.cargo) ||
+      !isFiniteNum(s.ship.cabins.guns) ||
+      !isFiniteNum(s.ship.cabins.quarters) ||
+      s.ship.cabins.cargo + s.ship.cabins.guns + s.ship.cabins.quarters !== shipDef.cabinSlots
+    ) {
+      return err('선실 배분(cabins) 데이터가 손상되었습니다.');
+    }
+    cabins = {
+      cargo: Math.floor(s.ship.cabins.cargo),
+      guns: Math.floor(s.ship.cabins.guns),
+      quarters: Math.floor(s.ship.cabins.quarters),
+    };
   }
   if (!isRecord(s.ship.cargo)) return err('화물 데이터가 올바르지 않습니다.');
   const cargo: Record<string, CargoLot> = {};
@@ -312,8 +357,117 @@ export function validateSaveEnvelope(
     }
   }
 
+  // Phase 2 fields validation & v1->v2 migration.
+  const worldEvents: WorldEvent[] = [];
+  if (!isLegacyV1 && Array.isArray(s.worldEvents)) {
+    for (const ev of s.worldEvents) {
+      if (
+        isRecord(ev) &&
+        isFiniteNum(ev.id) &&
+        typeof ev.kind === 'string' &&
+        VALID_EVENT_KINDS.has(ev.kind) &&
+        typeof ev.portId === 'string' &&
+        data.portsById.has(ev.portId as PortId) &&
+        Array.isArray(ev.goodIds) &&
+        isFiniteNum(ev.priceMultiplier) &&
+        typeof ev.label === 'string' &&
+        typeof ev.description === 'string' &&
+        isFiniteNum(ev.startDay) &&
+        isFiniteNum(ev.durationDays)
+      ) {
+        const goodIds = ev.goodIds.filter(
+          (id): id is GoodId => typeof id === 'string' && data.goodsById.has(id as GoodId),
+        );
+        if (goodIds.length > 0) {
+          worldEvents.push({
+            id: Math.floor(ev.id),
+            kind: ev.kind as WorldEventKind,
+            portId: ev.portId as PortId,
+            goodIds,
+            priceMultiplier: ev.priceMultiplier,
+            label: ev.label,
+            description: ev.description,
+            startDay: Math.floor(ev.startDay),
+            durationDays: Math.max(1, Math.floor(ev.durationDays)),
+          });
+        }
+      }
+    }
+  }
+
+  const rumors: TavernRumor[] = [];
+  if (!isLegacyV1 && Array.isArray(s.rumors)) {
+    for (const r of s.rumors) {
+      if (
+        isRecord(r) &&
+        isFiniteNum(r.id) &&
+        isFiniteNum(r.day) &&
+        typeof r.portId === 'string' &&
+        data.portsById.has(r.portId as PortId) &&
+        typeof r.kind === 'string' &&
+        VALID_RUMOR_KINDS.has(r.kind) &&
+        typeof r.title === 'string' &&
+        typeof r.text === 'string' &&
+        typeof r.tone === 'string' &&
+        VALID_TONES.has(r.tone)
+      ) {
+        const targetPortId =
+          typeof r.targetPortId === 'string' && data.portsById.has(r.targetPortId as PortId)
+            ? (r.targetPortId as PortId)
+            : undefined;
+        const goodId =
+          typeof r.goodId === 'string' && data.goodsById.has(r.goodId as GoodId)
+            ? (r.goodId as GoodId)
+            : undefined;
+        rumors.push({
+          id: Math.floor(r.id),
+          day: Math.floor(r.day),
+          portId: r.portId as PortId,
+          kind: r.kind as TavernRumor['kind'],
+          title: r.title,
+          text: r.text,
+          ...(targetPortId !== undefined ? { targetPortId } : {}),
+          ...(goodId !== undefined ? { goodId } : {}),
+          tone: r.tone as TavernRumor['tone'],
+        });
+      }
+    }
+  }
+
+  const hiredOfficerIds: OfficerId[] = [];
+  if (!isLegacyV1 && Array.isArray(s.hiredOfficerIds)) {
+    for (const oid of s.hiredOfficerIds) {
+      if (
+        typeof oid === 'string' &&
+        data.officersById.has(oid as OfficerId) &&
+        !hiredOfficerIds.includes(oid as OfficerId)
+      ) {
+        hiredOfficerIds.push(oid as OfficerId);
+      }
+    }
+  }
+
+  let tavernOffersByPort: Record<string, readonly OfficerId[]> = {};
+  if (!isLegacyV1 && isRecord(s.tavernOffersByPort)) {
+    for (const [pid, list] of Object.entries(s.tavernOffersByPort)) {
+      if (!data.portsById.has(pid as PortId) || !Array.isArray(list)) continue;
+      tavernOffersByPort[pid] = list.filter(
+        (id): id is OfficerId => typeof id === 'string' && data.officersById.has(id as OfficerId),
+      );
+    }
+  } else {
+    tavernOffersByPort = {
+      ...rollTavernOffers(data, s.rngState >>> 0, hiredOfficerIds).offers,
+    };
+  }
+
+  const tavernRefreshDay =
+    !isLegacyV1 && isFiniteNum(s.tavernRefreshDay) ? Math.floor(s.tavernRefreshDay) : Math.floor(s.day);
+  const nextEventId = !isLegacyV1 && isFiniteNum(s.nextEventId) ? Math.floor(s.nextEventId) : 1;
+  const nextRumorId = !isLegacyV1 && isFiniteNum(s.nextRumorId) ? Math.floor(s.nextRumorId) : 1;
+
   return ok({
-    schemaVersion: raw.schemaVersion,
+    schemaVersion: WORLD_CONSTANTS.SCHEMA_VERSION,
     appVersion: raw.appVersion,
     savedAtDay: raw.savedAtDay,
     savedAtIso: raw.savedAtIso,
@@ -332,6 +486,7 @@ export function validateSaveEnvelope(
         morale: s.ship.morale,
         food: s.ship.food,
         water: s.ship.water,
+        cabins,
         cargo,
       },
       wind: {
@@ -342,6 +497,13 @@ export function validateSaveEnvelope(
       },
       markets,
       ledger,
+      worldEvents,
+      rumors,
+      hiredOfficerIds,
+      tavernOffersByPort,
+      tavernRefreshDay,
+      nextEventId,
+      nextRumorId,
       status,
       stats,
       recentLog,

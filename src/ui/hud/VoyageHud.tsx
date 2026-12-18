@@ -1,9 +1,13 @@
 import type { MouseEvent } from 'react';
 import {
+  computeOfficerBonuses,
   computeWindEfficiency,
   getDaysOfSupplies,
+  getEffectiveShipStats,
+  getSeasonInfo,
   getUsedCargo,
   getWindCompassLabel,
+  isEventActiveOnDay,
 } from '../../core/index.ts';
 import type { GameState, PortId, SpeedScale, StaticGameData } from '../../core/index.ts';
 import type { ActiveRouteSnapshot } from '../../game/WorldMapScene.ts';
@@ -63,13 +67,23 @@ export function VoyageHud({
 }: VoyageHudProps) {
   const shipDef = data.shipsById.get(state.ship.shipId);
   const usedCargo = getUsedCargo(state.ship.cargo, data);
-  const maxCargo = shipDef?.maxCargo ?? 0;
+  const maxCargo = shipDef ? getEffectiveShipStats(shipDef, state.ship.cabins).maxCargo : 0;
   const hullPct = shipDef ? Math.round((state.ship.hull / shipDef.maxHull) * 100) : 100;
   const days = getDaysOfSupplies(state, data);
+  const season = getSeasonInfo(state.day);
+  const officerBonus = computeOfficerBonuses(state.hiredOfficerIds, data);
+  const effectiveWindEff = shipDef
+    ? shipDef.windEfficiency * (1 + officerBonus.windEffPct / 100)
+    : 1;
   const windLabel = getWindCompassLabel(state.wind.angleRad);
   const windEff = shipDef
-    ? Math.round(computeWindEfficiency(state.ship.headingRad, state.wind, shipDef.windEfficiency) * 100)
+    ? Math.round(computeWindEfficiency(state.ship.headingRad, state.wind, effectiveWindEff) * 100)
     : 100;
+  const activeEvents = state.worldEvents.filter((ev) => isEventActiveOnDay(ev, state.day));
+  const tickerEvent =
+    activeEvents.length > 0
+      ? activeEvents[Math.floor(state.day / 2) % activeEvents.length]
+      : null;
   const canDockPort =
     state.status.kind === 'sailing' && state.status.canDockPortId
       ? data.portsById.get(state.status.canDockPortId)
@@ -106,6 +120,9 @@ export function VoyageHud({
         <div className="nautical-hud rounded-lg px-3.5 py-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs pointer-events-auto">
           <div className="flex items-center gap-1.5 font-display text-[#e9c46a] font-bold tracking-wide">
             <span>DAY {state.day}</span>
+            <span className="font-sans text-[10px] px-1.5 py-0.5 rounded bg-[#c89f52]/20 text-[#ffe396] border border-[#c89f52]/40">
+              {season.name}
+            </span>
           </div>
 
           <div className="h-3.5 w-px bg-[#c89f52]/30 hidden sm:block" />
@@ -399,9 +416,20 @@ export function VoyageHud({
 
       {/* Bottom single-line voyage ticker */}
       <footer className="fixed bottom-0 left-0 right-0 z-20 h-8 bg-[#081521]/92 border-t border-[#c89f52]/35 px-3 flex items-center justify-between text-[11px] text-[#e2d4b5] pointer-events-none">
-        <div className="truncate">
+        <div className="truncate flex items-center gap-2">
+          {tickerEvent && (
+            <span
+              className={`shrink-0 text-[10px] font-bold px-1.5 py-0.5 rounded border ${
+                tickerEvent.priceMultiplier > 1
+                  ? 'bg-[#7d1f1f]/60 border-[#e06c64]/60 text-[#ffd2ce]'
+                  : 'bg-[#1f5c38]/60 border-[#6ec991]/60 text-[#d4f7df]'
+              }`}
+            >
+              {data.portsById.get(tickerEvent.portId)?.name ?? tickerEvent.portId} {tickerEvent.label}
+            </span>
+          )}
           {latestLog ? (
-            <>
+            <span className="truncate">
               <span className="text-[#c89f52] font-display mr-2">[{latestLog.day}일차]</span>
               <span
                 className={
@@ -414,7 +442,7 @@ export function VoyageHud({
               >
                 {latestLog.text}
               </span>
-            </>
+            </span>
           ) : (
             <span>지중해 항로를 자유롭게 개척하세요.</span>
           )}

@@ -11,6 +11,8 @@
     "windEfficiency": 1.0,
     "minCrew": 6,
     "maxCrew": 18,
+    "baseCannons": 4,
+    "cabinSlots": 6,
     "foodPerDay": 1,
     "repairCostPerHull": 4,
     "description": "지중해 연안 항해에 적합한 날렵한 소형 범선입니다. 초보 상인의 든든한 첫 배입니다."
@@ -27,6 +29,8 @@
     "windEfficiency": 0.94,
     "minCrew": 8,
     "maxCrew": 24,
+    "baseCannons": 6,
+    "cabinSlots": 8,
     "foodPerDay": 1.3,
     "repairCostPerHull": 5,
     "description": "넓은 화물칸을 갖춘 실용적인 중형 상선입니다. 속도는 다소 느리나 적재량이 두 배입니다."
@@ -43,6 +47,8 @@
     "windEfficiency": 1.15,
     "minCrew": 10,
     "maxCrew": 30,
+    "baseCannons": 10,
+    "cabinSlots": 9,
     "foodPerDay": 1.5,
     "repairCostPerHull": 6,
     "description": "탁월한 풍향 대응력과 빠른 항속을 자랑하는 고속선입니다. 장거리 차익 거래에 유리합니다."
@@ -59,6 +65,8 @@
     "windEfficiency": 1.02,
     "minCrew": 14,
     "maxCrew": 42,
+    "baseCannons": 14,
+    "cabinSlots": 12,
     "foodPerDay": 2.1,
     "repairCostPerHull": 7,
     "description": "대항해 시대의 대표적 원양 무역선입니다. 높은 내구도와 방대한 화물칸을 동시에 제공합니다."
@@ -75,6 +83,8 @@
     "windEfficiency": 1.08,
     "minCrew": 20,
     "maxCrew": 60,
+    "baseCannons": 22,
+    "cabinSlots": 15,
     "foodPerDay": 2.8,
     "repairCostPerHull": 9,
     "description": "지중해를 제패할 거대 기함급 무역선입니다. 막대한 화물을 싣고 바람을 가르며 항해합니다."

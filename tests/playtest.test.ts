@@ -26,7 +26,14 @@ describe('PlaytestSession', () => {
     expect(lisbonPlayer?.knownPrices).toBeDefined();
 
     const inspector = new PlaytestSession({ visibility: 'inspector', seed: 12345 });
-    expect(inspector.observe().diagnostics?.rngState).toBe(12345);
+    const inspectorSame = new PlaytestSession({ visibility: 'inspector', seed: 12345 });
+    const inspectorOther = new PlaytestSession({ visibility: 'inspector', seed: 54321 });
+    expect(inspector.observe().diagnostics?.rngState).toBe(
+      inspectorSame.observe().diagnostics?.rngState,
+    );
+    expect(inspector.observe().diagnostics?.rngState).not.toBe(
+      inspectorOther.observe().diagnostics?.rngState,
+    );
     const veniceInspector = inspector.listPorts().find((p) => p.portId === ('venice' as PortId));
     expect(veniceInspector?.inspectorActualPrices?.salt).toBeDefined();
   });

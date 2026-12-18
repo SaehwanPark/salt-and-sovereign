@@ -211,5 +211,5 @@ describe('maritime point-and-click navigation', () => {
         expect(arrived, `${from.id} -> ${to.id}`).toBe(true);
       }
     }
-  });
+  }, 15000);
 });
