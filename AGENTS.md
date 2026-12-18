@@ -1,7 +1,7 @@
 # AGENTS.md — 소금과 소버린 (Salt and Sovereign)
 
 브라우저 기반 2D 탑다운 샌드박스 항해 게임 (기획: [docs/project-proposal-20261218.md](docs/project-proposal-20261218.md), 구 가제: *Age of Free Sails*).
-현재 저장소는 **Phase 1 MVP(지중해 코어 루프, v0.2.0)**가 구현·검증된 상태다.
+현재 저장소는 **Phase 1 MVP(지중해 코어 루프, v0.2.1)**가 구현·검증된 상태다.
 
 ## What (구조와 경계)
 
@@ -12,7 +12,9 @@
 - `src/ui/` — React + Tailwind v4 오버레이 UI (`port/`, `hud/`, `modals/`, `components/`)
 - `src/audio/` — Web Audio API 절차적 환경음·효과음 합성
 - `src/storage/` — `localStorage` 및 JSON Export/Import 어댑터
+- `src/playtest/` — 자율 플레이테스트 세션·MCP JSON-RPC 2.0 핸들러·`?playtest=1` 브라우저 브리지
 - `src/data/` — 정적 JSON 데이터 (항구 10, 교역품 8, 선박 5, 해상 경유지 그래프, 해안선 폴리곤)
+- `scripts/` — MCP stdio 서버 실행·번들 스크립트 (`build-mcp.mjs`, `playtest-mcp.mjs`)
 - `tests/` — Vitest 기반 코어 계약 단위 테스트
 - `CHANGELOG.md` — 변경 이력 및 `a.b.c` 버전 북키핑
 
@@ -24,6 +26,8 @@ npm run typecheck  # TypeScript strict 검사
 npm run lint       # ESLint 검사
 npm run test       # Vitest 코어 계약 테스트
 npm run build      # 프로덕션 빌드
+npm run mcp:build  # 자율 플레이테스트 MCP 번들 빌드
+npm run mcp:playtest # 자율 플레이테스트 MCP stdio 서버 실행 (--mode=player|inspector)
 ```
 
 ## Why (핵심 제약)
@@ -52,3 +56,4 @@ npm run build      # 프로덕션 빌드
 - `diplomacy-faction-ai` — 해군/사략/해적 3파전, 2계층 세력 AI, 진행 불가(Soft-lock) 방지 안전장치
 - `tactical-naval-combat` — 턴제/RTwP 해전, 풍향 보정, 나포·약탈, 선실 개조 규칙
 - `nautical-ui-design` — 데이터 집약적 오버레이 UI의 인지부하 감소, 장르 레퍼런스 적용, 애셋 통일성
+- `ai-playtester` — MCP/브라우저 플레이테스트 모드를 활용한 AI 자율 플레이 및 체감 감상·리포트 수집

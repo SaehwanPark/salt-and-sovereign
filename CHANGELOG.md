@@ -2,6 +2,15 @@
 
 소금과 소버린(Salt and Sovereign)의 변경 이력이다. 버전 규칙(`a.b.c`)은 [docs/engineering/workflow-and-versioning.md](docs/engineering/workflow-and-versioning.md)를 따른다.
 
+## [0.2.1] — 2026-12-18
+
+### Added
+- **AI 자율 플레이테스트 하네스 & MCP 서버 (`src/playtest/`, `scripts/`)**:
+  - `PlaytestSession`: `src/core/` 순수 시뮬레이션을 감싸 `player`(실제 플레이어 fog-of-war) 및 `inspector`(QA 전 항구 시세·내부 진단) 모드를 지원하는 결정론적 세션 컨트롤러, 텔레메트리(순익/일, 풍속 효율, 실패 행동 코드, 긴급 구조, 방문 순서, 두카트 궤적), 카테고리별 테스터 감상 노트(`playtest_record_note`), 리포트 생성기(`playtest_get_report`).
+  - **MCP stdio 서버 (`scripts/playtest-mcp.mjs`, `src/playtest/mcpHandlers.ts`)**: 외부 의존성 없이 `esbuild`로 번들되는 JSON-RPC 2.0 MCP 서버(도구 13종: `playtest_new_game`, `playtest_observe`, `playtest_list_ports`, `playtest_trade`, `playtest_shipyard`, `playtest_supplies`, `playtest_sail_to_port`, `playtest_sail_to_point`, `playtest_advance_time`, `playtest_dock`, `playtest_save_roundtrip`, `playtest_record_note`, `playtest_get_report`). 설정 예시 `mcp_config.example.json` 포함.
+  - **브라우저 `?playtest=1` 모드 (`src/playtest/browserBridge.ts`, `src/App.tsx`)**: URL 파라미터(`?playtest=1&mode=player|inspector&seed=...&port=...`)로 활성화되는 `window.__SALT_PLAYTEST__` 브리지 및 비간섭 `PLAYTEST` 배지(일반 플레이에는 영향 없음).
+  - **플레이테스터 에이전트 스킬 (`.agents/skills/ai-playtester/SKILL.md`)**: 페르소나 기반 자율 플레이 루프, 체감 감상 기록 규약, 객관 지표·주관 감상 분리 리포트 가이드.
+
 ## [0.2.0] — 2026-12-18
 
 ### Added
