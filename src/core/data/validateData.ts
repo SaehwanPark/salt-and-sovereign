@@ -1,5 +1,7 @@
 import { err, ok } from '../types.ts';
 import type {
+  FactionDef,
+  FactionId,
   GoodCategory,
   GoodDef,
   GoodId,
@@ -188,12 +190,54 @@ function parseRegion(raw: unknown, index: number): Result<RegionDef, string> {
   });
 }
 
+function parseFaction(raw: unknown, index: number): Result<FactionDef, string> {
+  if (!isRecord(raw)) return err(`factions[${index}] must be an object`);
+  if (!isNonEmptyString(raw.id)) return err(`factions[${index}].id is invalid`);
+  if (!isNonEmptyString(raw.name)) return err(`factions[${index}].name is invalid`);
+  if (!isNonEmptyString(raw.shortName)) return err(`factions[${index}].shortName is invalid`);
+  if (!isNonEmptyString(raw.englishName)) return err(`factions[${index}].englishName is invalid`);
+  if (!isNonEmptyString(raw.color)) return err(`factions[${index}].color is invalid`);
+  if (!isNonEmptyString(raw.crestSymbol)) return err(`factions[${index}].crestSymbol is invalid`);
+  if (typeof raw.isMajor !== 'boolean') return err(`factions[${index}].isMajor must be boolean`);
+  if (!isNonEmptyString(raw.homePortId)) return err(`factions[${index}].homePortId is invalid`);
+  if (typeof raw.description !== 'string') return err(`factions[${index}].description is invalid`);
+  if (!isNonNegativeNumber(raw.initialTreasury)) {
+    return err(`factions[${index}].initialTreasury must be >= 0`);
+  }
+  if (!isNonNegativeNumber(raw.initialNavalStrength)) {
+    return err(`factions[${index}].initialNavalStrength must be >= 0`);
+  }
+  const initialRelations: Record<string, number> = {};
+  if (isRecord(raw.initialRelations)) {
+    for (const [key, val] of Object.entries(raw.initialRelations)) {
+      if (typeof val === 'number' && Number.isFinite(val)) {
+        initialRelations[key] = Math.max(-100, Math.min(100, Math.round(val)));
+      }
+    }
+  }
+  return ok({
+    id: raw.id as FactionId,
+    name: raw.name,
+    shortName: raw.shortName,
+    englishName: raw.englishName,
+    color: raw.color,
+    crestSymbol: raw.crestSymbol,
+    isMajor: raw.isMajor,
+    homePortId: raw.homePortId as PortId,
+    description: raw.description,
+    initialTreasury: raw.initialTreasury,
+    initialNavalStrength: raw.initialNavalStrength,
+    initialRelations,
+  });
+}
+
 function parsePort(
   raw: unknown,
   index: number,
   shipIds: ReadonlySet<string>,
   goodIds: ReadonlySet<string>,
   regionIds: ReadonlySet<string>,
+  factionIds: ReadonlySet<string>,
 ): Result<PortDef, string> {
   if (!isRecord(raw)) return err(`ports[${index}] must be an object`);
   if (!isNonEmptyString(raw.id)) return err(`ports[${index}].id is invalid`);
@@ -203,6 +247,14 @@ function parsePort(
   if (regionIds.size > 0 && !regionIds.has(raw.regionId)) {
     return err(`ports[${index}].regionId references unknown regionId: ${raw.regionId}`);
   }
+  const rawFactionId = typeof raw.factionId === 'string' && raw.factionId.trim().length > 0
+    ? raw.factionId
+    : 'free';
+  if (factionIds.size > 0 && !factionIds.has(rawFactionId)) {
+    return err(`ports[${index}].factionId references unknown factionId: ${rawFactionId}`);
+  }
+  const isFreePort = typeof raw.isFreePort === 'boolean' ? raw.isFreePort : false;
+  const isOutlawPort = typeof raw.isOutlawPort === 'boolean' ? raw.isOutlawPort : false;
   let labelPlacement: PortLabelPlacement | undefined;
   if (raw.labelPlacement !== undefined) {
     if (typeof raw.labelPlacement !== 'string' || !VALID_LABEL_PLACEMENTS.has(raw.labelPlacement)) {
@@ -258,6 +310,9 @@ function parsePort(
     name: raw.name,
     englishName: raw.englishName,
     regionId: raw.regionId as RegionId,
+    factionId: rawFactionId as FactionId,
+    isFreePort,
+    isOutlawPort,
     culture: raw.culture,
     x: raw.x,
     y: raw.y,
@@ -498,6 +553,7 @@ function parseOfficer(
 
 export function validateStaticGameData(input: {
   regions?: unknown;
+  factions?: unknown;
   goods: unknown;
   ships: unknown;
   ports: unknown;
@@ -505,6 +561,32 @@ export function validateStaticGameData(input: {
   waypoints: unknown;
   geometry: unknown;
 }): Result<StaticGameData, string> {
+  const factions: FactionDef[] = [];
+  const factionsById = new Map<FactionId, FactionDef>();
+  const factionIdStrings = new Set<string>();
+  if (input.factions !== undefined) {
+    if (!Array.isArray(input.factions) || input.factions.length === 0) {
+      return err('factions must be a non-empty array when provided');
+    }
+    for (let i = 0; i < input.factions.length; i++) {
+      const parsed = parseFaction(input.factions[i], i);
+      if (!parsed.ok) return parsed;
+      if (factionsById.has(parsed.value.id)) {
+        return err(`Duplicate factionId: ${parsed.value.id}`);
+      }
+      factions.push(parsed.value);
+      factionsById.set(parsed.value.id, parsed.value);
+      factionIdStrings.add(parsed.value.id);
+    }
+    // Validate initialRelations foreign keys.
+    for (const f of factions) {
+      for (const targetId of Object.keys(f.initialRelations)) {
+        if (!factionIdStrings.has(targetId)) {
+          return err(`Faction ${f.id}.initialRelations references unknown factionId: ${targetId}`);
+        }
+      }
+    }
+  }
   const regions: RegionDef[] = [];
   const regionsById = new Map<RegionId, RegionDef>();
   const regionIdStrings = new Set<string>();
@@ -568,7 +650,14 @@ export function validateStaticGameData(input: {
   const portsById = new Map<PortId, PortDef>();
   const portIdStrings = new Set<string>();
   for (let i = 0; i < input.ports.length; i++) {
-    const parsed = parsePort(input.ports[i], i, shipIdStrings, goodIdStrings, regionIdStrings);
+    const parsed = parsePort(
+      input.ports[i],
+      i,
+      shipIdStrings,
+      goodIdStrings,
+      regionIdStrings,
+      factionIdStrings,
+    );
     if (!parsed.ok) return parsed;
     if (portsById.has(parsed.value.id)) {
       return err(`Duplicate portId: ${parsed.value.id}`);
@@ -579,6 +668,18 @@ export function validateStaticGameData(input: {
     ports.push(parsed.value);
     portsById.set(parsed.value.id, parsed.value);
     portIdStrings.add(parsed.value.id);
+  }
+
+  // Validate faction homePortId references and ensure at least 1 soft-lock escape harbor when factions exist.
+  if (factions.length > 0) {
+    for (const f of factions) {
+      if (!portIdStrings.has(f.homePortId)) {
+        return err(`Faction ${f.id}.homePortId references unknown portId: ${f.homePortId}`);
+      }
+    }
+    if (!ports.some((p) => p.isFreePort || p.isOutlawPort)) {
+      return err('At least one free or outlaw port is required to prevent diplomacy soft-lock.');
+    }
   }
 
   const officers: OfficerDef[] = [];
@@ -604,6 +705,8 @@ export function validateStaticGameData(input: {
   return ok({
     regions,
     regionsById,
+    factions,
+    factionsById,
     goods,
     goodsById,
     ships,

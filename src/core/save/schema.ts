@@ -1,4 +1,5 @@
 import { createInitialMarkets } from '../economy/market.ts';
+import { createInitialDiplomacyState } from '../diplomacy/factions.ts';
 import { getDefaultCabins } from '../fleet/cabins.ts';
 import { rollTavernOffers } from '../fleet/officers.ts';
 import { createInitialNpcFleets } from '../world/npcFleets.ts';
@@ -6,15 +7,23 @@ import { err, ok, WORLD_CONSTANTS } from '../types.ts';
 import type {
   CabinAllocation,
   CargoLot,
+  DiplomacyDecisionLog,
+  DiplomacyState,
+  FactionId,
+  FactionRelation,
+  FactionRelationStatus,
+  FactionState,
   GameState,
   GoodId,
   LedgerEntry,
+  LetterOfMarque,
   LogMessage,
   MarketEntry,
   NpcFleetId,
   NpcFleetKind,
   NpcFleetState,
   OfficerId,
+  PlayerFactionRelation,
   PortId,
   PriceCause,
   PriceSnapshot,
@@ -71,6 +80,8 @@ const VALID_EVENT_KINDS = new Set<string>([
   'plague',
   'bumper_harvest',
   'festival',
+  'war',
+  'blockade',
 ]);
 
 const VALID_RUMOR_KINDS = new Set<string>([
@@ -78,6 +89,19 @@ const VALID_RUMOR_KINDS = new Set<string>([
   'shortage',
   'opportunity',
   'season',
+  'diplomacy',
+  'war',
+]);
+
+const VALID_RELATION_STATUS = new Set<string>(['war', 'peace', 'alliance']);
+const VALID_DECISION_KINDS = new Set<string>([
+  'war',
+  'peace',
+  'privateer',
+  'blockade',
+  'pirate_hunt',
+  'alliance',
+  'conversion',
 ]);
 
 const VALID_TONES = new Set<string>(['info', 'gold', 'warning']);
@@ -114,12 +138,17 @@ export function validateSaveEnvelope(
   if (typeof raw.schemaVersion !== 'number' || !Number.isInteger(raw.schemaVersion)) {
     return err('schemaVersion 필드가 누락되었거나 정수가 아닙니다.');
   }
-  if (raw.schemaVersion !== 1 && raw.schemaVersion !== WORLD_CONSTANTS.SCHEMA_VERSION) {
+  if (
+    raw.schemaVersion !== 1 &&
+    raw.schemaVersion !== 2 &&
+    raw.schemaVersion !== WORLD_CONSTANTS.SCHEMA_VERSION
+  ) {
     return err(
       `지원하지 않는 세이브 버전입니다 (파일: v${raw.schemaVersion}, 현재: v${WORLD_CONSTANTS.SCHEMA_VERSION}).`,
     );
   }
   const isLegacyV1 = raw.schemaVersion === 1;
+  const isLegacyPreV3 = raw.schemaVersion < 3;
   if (typeof raw.appVersion !== 'string' || raw.appVersion.trim().length === 0) {
     return err('appVersion 메타 정보가 누락되었습니다.');
   }
@@ -341,6 +370,10 @@ export function validateSaveEnvelope(
     battlesWon: isFiniteNum(s.stats.battlesWon) ? Math.floor(s.stats.battlesWon) : 0,
     shipsCaptured: isFiniteNum(s.stats.shipsCaptured) ? Math.floor(s.stats.shipsCaptured) : 0,
     shipsSunk: isFiniteNum(s.stats.shipsSunk) ? Math.floor(s.stats.shipsSunk) : 0,
+    privateersConverted: isFiniteNum(s.stats.privateersConverted)
+      ? Math.floor(s.stats.privateersConverted)
+      : 0,
+    bountyPaid: isFiniteNum(s.stats.bountyPaid) ? Math.round(s.stats.bountyPaid) : 0,
   };
 
   // Log validation
@@ -387,6 +420,10 @@ export function validateSaveEnvelope(
           (id): id is GoodId => typeof id === 'string' && data.goodsById.has(id as GoodId),
         );
         if (goodIds.length > 0) {
+          const sourceFactionId =
+            typeof ev.sourceFactionId === 'string' && data.factionsById.has(ev.sourceFactionId as FactionId)
+              ? (ev.sourceFactionId as FactionId)
+              : undefined;
           worldEvents.push({
             id: Math.floor(ev.id),
             kind: ev.kind as WorldEventKind,
@@ -397,6 +434,7 @@ export function validateSaveEnvelope(
             description: ev.description,
             startDay: Math.floor(ev.startDay),
             durationDays: Math.max(1, Math.floor(ev.durationDays)),
+            ...(sourceFactionId !== undefined ? { sourceFactionId } : {}),
           });
         }
       }
@@ -475,7 +513,7 @@ export function validateSaveEnvelope(
   const nextRumorId = !isLegacyV1 && isFiniteNum(s.nextRumorId) ? Math.floor(s.nextRumorId) : 1;
 
   const validWpIds = new Set<string>(data.waypoints.nodes.map((n) => n.id));
-  const validFleetKinds = new Set<string>(['merchant', 'pirate', 'named_pirate']);
+  const validFleetKinds = new Set<string>(['merchant', 'navy', 'privateer', 'pirate', 'named_pirate']);
   let npcFleets: NpcFleetState[] = [];
   let nextNpcFleetId = 1;
   if (!isLegacyV1 && Array.isArray(s.npcFleets)) {
@@ -511,9 +549,18 @@ export function validateSaveEnvelope(
             fleetCargo[gid] = Math.floor(qty);
           }
         }
+        const defaultFaction: FactionId =
+          f.kind === 'pirate' || f.kind === 'named_pirate'
+            ? ('pirates' as FactionId)
+            : ('spain' as FactionId);
+        const factionId =
+          typeof f.factionId === 'string' && data.factionsById.has(f.factionId as FactionId)
+            ? (f.factionId as FactionId)
+            : defaultFaction;
         npcFleets.push({
           id: f.id as NpcFleetId,
           kind: f.kind as NpcFleetKind,
+          factionId,
           name: f.name,
           captainName: f.captainName,
           shipId: f.shipId as ShipId,
@@ -541,6 +588,137 @@ export function validateSaveEnvelope(
     const spawned = createInitialNpcFleets(data, s.rngState >>> 0, s.ship.x, s.ship.y);
     npcFleets = [...spawned.npcFleets];
     nextNpcFleetId = spawned.nextNpcFleetId;
+  }
+
+  // Phase 3 diplomacy validation & v1/v2 -> v3 migration.
+  const defaultDiplomacy = createInitialDiplomacyState(data);
+  let diplomacy: DiplomacyState = defaultDiplomacy;
+  if (!isLegacyPreV3 && isRecord(s.diplomacy)) {
+    const rawDip = s.diplomacy;
+    const factions: Record<string, FactionState> = { ...defaultDiplomacy.factions };
+    if (isRecord(rawDip.factions)) {
+      for (const [fid, rawF] of Object.entries(rawDip.factions)) {
+        if (!data.factionsById.has(fid as FactionId) || !isRecord(rawF)) continue;
+        if (
+          isFiniteNum(rawF.treasury) &&
+          isFiniteNum(rawF.navalStrength) &&
+          isFiniteNum(rawF.privateerCount) &&
+          isFiniteNum(rawF.lastActionDay) &&
+          typeof rawF.lastActionSummary === 'string'
+        ) {
+          factions[fid] = {
+            id: fid as FactionId,
+            treasury: Math.round(rawF.treasury),
+            navalStrength: Math.round(rawF.navalStrength),
+            privateerCount: Math.max(0, Math.floor(rawF.privateerCount)),
+            lastActionDay: Math.floor(rawF.lastActionDay),
+            lastActionSummary: rawF.lastActionSummary,
+          };
+        }
+      }
+    }
+
+    const relations: Record<string, FactionRelation> = { ...defaultDiplomacy.relations };
+    if (isRecord(rawDip.relations)) {
+      for (const [key, rel] of Object.entries(rawDip.relations)) {
+        if (
+          isRecord(rel) &&
+          isFiniteNum(rel.score) &&
+          typeof rel.status === 'string' &&
+          VALID_RELATION_STATUS.has(rel.status) &&
+          isFiniteNum(rel.sinceDay)
+        ) {
+          relations[key] = {
+            score: Math.max(-100, Math.min(100, Math.round(rel.score))),
+            status: rel.status as FactionRelationStatus,
+            sinceDay: Math.floor(rel.sinceDay),
+          };
+        }
+      }
+    }
+
+    const playerRelations: Record<string, PlayerFactionRelation> = { ...defaultDiplomacy.playerRelations };
+    if (isRecord(rawDip.playerRelations)) {
+      for (const [fid, rel] of Object.entries(rawDip.playerRelations)) {
+        if (
+          data.factionsById.has(fid as FactionId) &&
+          isRecord(rel) &&
+          isFiniteNum(rel.reputation) &&
+          isFiniteNum(rel.bounty)
+        ) {
+          playerRelations[fid] = {
+            reputation: Math.max(-100, Math.min(100, Math.round(rel.reputation))),
+            bounty: Math.max(0, Math.round(rel.bounty)),
+          };
+        }
+      }
+    }
+
+    let letterOfMarque: LetterOfMarque | null = null;
+    if (
+      isRecord(rawDip.letterOfMarque) &&
+      typeof rawDip.letterOfMarque.patronFactionId === 'string' &&
+      data.factionsById.has(rawDip.letterOfMarque.patronFactionId as FactionId) &&
+      isFiniteNum(rawDip.letterOfMarque.issuedDay)
+    ) {
+      letterOfMarque = {
+        patronFactionId: rawDip.letterOfMarque.patronFactionId as FactionId,
+        issuedDay: Math.floor(rawDip.letterOfMarque.issuedDay),
+      };
+    }
+
+    const falseFlagFactionId =
+      typeof rawDip.falseFlagFactionId === 'string' &&
+      data.factionsById.has(rawDip.falseFlagFactionId as FactionId)
+        ? (rawDip.falseFlagFactionId as FactionId)
+        : null;
+
+    const recentDecisions: DiplomacyDecisionLog[] = [];
+    if (Array.isArray(rawDip.recentDecisions)) {
+      for (const dec of rawDip.recentDecisions) {
+        if (
+          isRecord(dec) &&
+          isFiniteNum(dec.id) &&
+          isFiniteNum(dec.day) &&
+          typeof dec.factionId === 'string' &&
+          data.factionsById.has(dec.factionId as FactionId) &&
+          typeof dec.kind === 'string' &&
+          VALID_DECISION_KINDS.has(dec.kind) &&
+          typeof dec.text === 'string'
+        ) {
+          const targetFactionId =
+            typeof dec.targetFactionId === 'string' && data.factionsById.has(dec.targetFactionId as FactionId)
+              ? (dec.targetFactionId as FactionId)
+              : undefined;
+          const portId =
+            typeof dec.portId === 'string' && data.portsById.has(dec.portId as PortId)
+              ? (dec.portId as PortId)
+              : undefined;
+          recentDecisions.push({
+            id: Math.floor(dec.id),
+            day: Math.floor(dec.day),
+            factionId: dec.factionId as FactionId,
+            ...(targetFactionId !== undefined ? { targetFactionId } : {}),
+            ...(portId !== undefined ? { portId } : {}),
+            kind: dec.kind as DiplomacyDecisionLog['kind'],
+            text: dec.text,
+          });
+        }
+      }
+    }
+
+    diplomacy = {
+      factions,
+      relations,
+      playerRelations,
+      letterOfMarque,
+      falseFlagFactionId,
+      lastMacroAiDay: isFiniteNum(rawDip.lastMacroAiDay) ? Math.floor(rawDip.lastMacroAiDay) : Math.floor(s.day),
+      recentDecisions,
+      nextDecisionId: isFiniteNum(rawDip.nextDecisionId)
+        ? Math.floor(rawDip.nextDecisionId)
+        : recentDecisions.length + 1,
+    };
   }
 
   return ok({
@@ -583,6 +761,7 @@ export function validateSaveEnvelope(
       nextRumorId,
       npcFleets,
       nextNpcFleetId,
+      diplomacy,
       status,
       stats,
       recentLog,

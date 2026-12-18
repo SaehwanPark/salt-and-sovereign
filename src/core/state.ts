@@ -1,5 +1,7 @@
 import { createInitialMarkets, recordPortLedger } from './economy/market.ts';
 import { advanceWorldEventsOneDay } from './economy/events.ts';
+import { createInitialDiplomacyState } from './diplomacy/factions.ts';
+import { createInitialWarEvents } from './diplomacy/macroAi.ts';
 import { getDefaultCabins } from './fleet/cabins.ts';
 import { rollTavernOffers } from './fleet/officers.ts';
 import { createInitialNpcFleets } from './world/npcFleets.ts';
@@ -30,13 +32,15 @@ export function createInitialGameState(
   }
 
   const seed = (options.seed ?? 14920803) >>> 0;
+  const diplomacy = createInitialDiplomacyState(data);
+  const warSeed = createInitialWarEvents(data, diplomacy, 1);
   const tavernRoll = rollTavernOffers(data, seed, []);
   const eventSeed = advanceWorldEventsOneDay(
     {
-      worldEvents: [],
+      worldEvents: warSeed.events,
       rumors: [],
       rngState: tavernRoll.rngState,
-      nextEventId: 1,
+      nextEventId: warSeed.nextEventId,
       nextRumorId: 1,
       day: 1,
     },
@@ -53,7 +57,7 @@ export function createInitialGameState(
   const startRegion = data.regionsById.get(startPort.regionId);
   const startLogText = eventSeed.spawnedEvent
     ? `${startPort.name}에서 항해를 시작합니다. [소식] ${eventSeed.spawnedEvent.description}`
-    : `${startPort.name} 항구에서 첫 항해를 준비합니다. 교역소와 주점 소문을 확인하세요.`;
+    : `${startPort.name} 항구에서 첫 항해를 준비합니다. 교역소·주점·총독부를 확인하세요.`;
 
   return {
     rngState: fleetSeed.rngState,
@@ -90,6 +94,7 @@ export function createInitialGameState(
     nextRumorId: eventSeed.nextRumorId,
     npcFleets: fleetSeed.npcFleets,
     nextNpcFleetId: fleetSeed.nextNpcFleetId,
+    diplomacy,
     status: {
       kind: 'docked',
       portId: startPort.id,
@@ -103,6 +108,8 @@ export function createInitialGameState(
       battlesWon: 0,
       shipsCaptured: 0,
       shipsSunk: 0,
+      privateersConverted: 0,
+      bountyPaid: 0,
     },
     recentLog: [
       {
