@@ -1,0 +1,399 @@
+import { err, ok } from '../types.ts';
+import type {
+  GoodCategory,
+  GoodDef,
+  GoodId,
+  LandPolygon,
+  Point2D,
+  PortDef,
+  PortId,
+  PortMarketConfig,
+  RegionId,
+  Result,
+  ShipDef,
+  ShipId,
+  StaticGameData,
+  WaypointEdge,
+  WaypointGraph,
+  WaypointId,
+  WaypointNode,
+  WorldGeometry,
+} from '../types.ts';
+import { isPointOnLand } from '../geometry.ts';
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function isPositiveNumber(value: unknown): value is number {
+  return typeof value === 'number' && Number.isFinite(value) && value > 0;
+}
+
+function isNonNegativeNumber(value: unknown): value is number {
+  return typeof value === 'number' && Number.isFinite(value) && value >= 0;
+}
+
+function isNonEmptyString(value: unknown): value is string {
+  return typeof value === 'string' && value.trim().length > 0;
+}
+
+const VALID_CATEGORIES = new Set<string>([
+  'staple',
+  'material',
+  'specialty',
+  'artisan',
+  'luxury',
+]);
+
+function parseGood(raw: unknown, index: number): Result<GoodDef, string> {
+  if (!isRecord(raw)) return err(`goods[${index}] must be an object`);
+  if (!isNonEmptyString(raw.id)) return err(`goods[${index}].id is invalid`);
+  if (!isNonEmptyString(raw.name)) return err(`goods[${index}].name is invalid`);
+  if (!isNonEmptyString(raw.englishName)) return err(`goods[${index}].englishName is invalid`);
+  if (typeof raw.category !== 'string' || !VALID_CATEGORIES.has(raw.category)) {
+    return err(`goods[${index}].category is invalid`);
+  }
+  if (!isPositiveNumber(raw.basePrice)) return err(`goods[${index}].basePrice must be > 0`);
+  if (!isPositiveNumber(raw.unitWeight)) return err(`goods[${index}].unitWeight must be > 0`);
+  if (!isNonEmptyString(raw.icon)) return err(`goods[${index}].icon is invalid`);
+  if (typeof raw.description !== 'string') return err(`goods[${index}].description is invalid`);
+
+  return ok({
+    id: raw.id as GoodId,
+    name: raw.name,
+    englishName: raw.englishName,
+    category: raw.category as GoodCategory,
+    basePrice: raw.basePrice,
+    unitWeight: raw.unitWeight,
+    icon: raw.icon,
+    description: raw.description,
+  });
+}
+
+function parseShip(raw: unknown, index: number): Result<ShipDef, string> {
+  if (!isRecord(raw)) return err(`ships[${index}] must be an object`);
+  if (!isNonEmptyString(raw.id)) return err(`ships[${index}].id is invalid`);
+  if (!isNonEmptyString(raw.name)) return err(`ships[${index}].name is invalid`);
+  if (!isNonEmptyString(raw.englishName)) return err(`ships[${index}].englishName is invalid`);
+  if (!isPositiveNumber(raw.tier)) return err(`ships[${index}].tier must be > 0`);
+  if (!isPositiveNumber(raw.price)) return err(`ships[${index}].price must be > 0`);
+  if (!isPositiveNumber(raw.maxCargo)) return err(`ships[${index}].maxCargo must be > 0`);
+  if (!isPositiveNumber(raw.maxHull)) return err(`ships[${index}].maxHull must be > 0`);
+  if (!isPositiveNumber(raw.speed)) return err(`ships[${index}].speed must be > 0`);
+  if (!isPositiveNumber(raw.windEfficiency)) return err(`ships[${index}].windEfficiency must be > 0`);
+  if (!isPositiveNumber(raw.minCrew)) return err(`ships[${index}].minCrew must be > 0`);
+  if (!isPositiveNumber(raw.maxCrew) || raw.maxCrew < raw.minCrew) {
+    return err(`ships[${index}].maxCrew must be >= minCrew`);
+  }
+  if (!isPositiveNumber(raw.foodPerDay)) return err(`ships[${index}].foodPerDay must be > 0`);
+  if (!isPositiveNumber(raw.repairCostPerHull)) {
+    return err(`ships[${index}].repairCostPerHull must be > 0`);
+  }
+  if (typeof raw.description !== 'string') return err(`ships[${index}].description is invalid`);
+
+  return ok({
+    id: raw.id as ShipId,
+    name: raw.name,
+    englishName: raw.englishName,
+    tier: raw.tier,
+    price: raw.price,
+    maxCargo: raw.maxCargo,
+    maxHull: raw.maxHull,
+    speed: raw.speed,
+    windEfficiency: raw.windEfficiency,
+    minCrew: raw.minCrew,
+    maxCrew: raw.maxCrew,
+    foodPerDay: raw.foodPerDay,
+    repairCostPerHull: raw.repairCostPerHull,
+    description: raw.description,
+  });
+}
+
+function parsePort(
+  raw: unknown,
+  index: number,
+  shipIds: ReadonlySet<string>,
+  goodIds: ReadonlySet<string>,
+): Result<PortDef, string> {
+  if (!isRecord(raw)) return err(`ports[${index}] must be an object`);
+  if (!isNonEmptyString(raw.id)) return err(`ports[${index}].id is invalid`);
+  if (!isNonEmptyString(raw.name)) return err(`ports[${index}].name is invalid`);
+  if (!isNonEmptyString(raw.englishName)) return err(`ports[${index}].englishName is invalid`);
+  if (!isNonEmptyString(raw.regionId)) return err(`ports[${index}].regionId is invalid`);
+  if (!isNonEmptyString(raw.culture)) return err(`ports[${index}].culture is invalid`);
+  if (!isNonNegativeNumber(raw.x) || !isNonNegativeNumber(raw.y)) {
+    return err(`ports[${index}] coordinates must be non-negative`);
+  }
+  if (typeof raw.description !== 'string') return err(`ports[${index}].description is invalid`);
+  if (!Array.isArray(raw.availableShips) || raw.availableShips.length === 0) {
+    return err(`ports[${index}].availableShips must be a non-empty array`);
+  }
+  const availableShips: ShipId[] = [];
+  for (const s of raw.availableShips) {
+    if (typeof s !== 'string' || !shipIds.has(s)) {
+      return err(`ports[${index}].availableShips references unknown shipId: ${String(s)}`);
+    }
+    availableShips.push(s as ShipId);
+  }
+  if (!isRecord(raw.market)) return err(`ports[${index}].market must be an object`);
+  const market: Record<string, PortMarketConfig> = {};
+  for (const goodId of goodIds) {
+    const entry = raw.market[goodId];
+    if (!isRecord(entry)) {
+      return err(`ports[${index}].market missing entry for goodId: ${goodId}`);
+    }
+    if (!isPositiveNumber(entry.priceMultiplier)) {
+      return err(`ports[${index}].market.${goodId}.priceMultiplier must be > 0`);
+    }
+    if (!isPositiveNumber(entry.targetStock)) {
+      return err(`ports[${index}].market.${goodId}.targetStock must be > 0`);
+    }
+    if (typeof entry.isOrigin !== 'boolean') {
+      return err(`ports[${index}].market.${goodId}.isOrigin must be boolean`);
+    }
+    market[goodId] = {
+      priceMultiplier: entry.priceMultiplier,
+      targetStock: entry.targetStock,
+      isOrigin: entry.isOrigin,
+    };
+  }
+  for (const key of Object.keys(raw.market)) {
+    if (!goodIds.has(key)) {
+      return err(`ports[${index}].market has unknown goodId: ${key}`);
+    }
+  }
+
+  return ok({
+    id: raw.id as PortId,
+    name: raw.name,
+    englishName: raw.englishName,
+    regionId: raw.regionId as RegionId,
+    culture: raw.culture,
+    x: raw.x,
+    y: raw.y,
+    description: raw.description,
+    availableShips,
+    market,
+  });
+}
+
+function parseGeometry(raw: unknown): Result<WorldGeometry, string> {
+  if (!isRecord(raw)) return err('worldGeometry must be an object');
+  if (!isPositiveNumber(raw.worldWidth) || !isPositiveNumber(raw.worldHeight)) {
+    return err('worldGeometry dimensions must be positive');
+  }
+  if (!isRecord(raw.projection)) return err('worldGeometry.projection must be an object');
+  const { lonMin, lonMax, latMin, latMax } = raw.projection;
+  if (
+    typeof lonMin !== 'number' ||
+    typeof lonMax !== 'number' ||
+    typeof latMin !== 'number' ||
+    typeof latMax !== 'number' ||
+    lonMax <= lonMin ||
+    latMax <= latMin
+  ) {
+    return err('worldGeometry.projection bounds are invalid');
+  }
+  if (!Array.isArray(raw.landPolygons) || raw.landPolygons.length === 0) {
+    return err('worldGeometry.landPolygons must be a non-empty array');
+  }
+  const landPolygons: LandPolygon[] = [];
+  for (let i = 0; i < raw.landPolygons.length; i++) {
+    const poly = raw.landPolygons[i];
+    if (!isRecord(poly) || !isNonEmptyString(poly.name) || !Array.isArray(poly.points)) {
+      return err(`worldGeometry.landPolygons[${i}] is invalid`);
+    }
+    const pts: Point2D[] = [];
+    for (const pt of poly.points) {
+      if (
+        !Array.isArray(pt) ||
+        pt.length !== 2 ||
+        typeof pt[0] !== 'number' ||
+        typeof pt[1] !== 'number'
+      ) {
+        return err(`worldGeometry.landPolygons[${i}] has invalid point`);
+      }
+      pts.push([pt[0], pt[1]]);
+    }
+    if (pts.length < 3) {
+      return err(`worldGeometry.landPolygons[${i}] needs at least 3 points`);
+    }
+    landPolygons.push({ name: poly.name, points: pts });
+  }
+  return ok({
+    worldWidth: raw.worldWidth,
+    worldHeight: raw.worldHeight,
+    projection: { lonMin, lonMax, latMin, latMax },
+    landPolygons,
+  });
+}
+
+function parseWaypoints(
+  raw: unknown,
+  portIds: ReadonlySet<string>,
+  geometry: WorldGeometry,
+): Result<WaypointGraph, string> {
+  if (!isRecord(raw)) return err('waypoints must be an object');
+  if (!Array.isArray(raw.nodes) || !Array.isArray(raw.edges)) {
+    return err('waypoints.nodes and edges must be arrays');
+  }
+  const nodes: WaypointNode[] = [];
+  const nodeIds = new Set<string>();
+  const linkedPortIds = new Set<string>();
+
+  for (let i = 0; i < raw.nodes.length; i++) {
+    const n = raw.nodes[i];
+    if (!isRecord(n) || !isNonEmptyString(n.id)) {
+      return err(`waypoints.nodes[${i}] is invalid`);
+    }
+    if (nodeIds.has(n.id)) {
+      return err(`Duplicate waypoint node id: ${n.id}`);
+    }
+    if (!isNonNegativeNumber(n.x) || !isNonNegativeNumber(n.y)) {
+      return err(`waypoints.nodes[${i}] has invalid coordinates`);
+    }
+    if (isPointOnLand(n.x, n.y, geometry)) {
+      return err(`Waypoint node ${n.id} sits on land at (${n.x}, ${n.y})`);
+    }
+    let portId: PortId | undefined;
+    if (n.portId !== undefined) {
+      if (typeof n.portId !== 'string' || !portIds.has(n.portId)) {
+        return err(`Waypoint node ${n.id} references unknown portId: ${String(n.portId)}`);
+      }
+      portId = n.portId as PortId;
+      linkedPortIds.add(n.portId);
+    }
+    nodeIds.add(n.id);
+    const node: WaypointNode =
+      portId !== undefined
+        ? { id: n.id as WaypointId, x: n.x, y: n.y, portId }
+        : { id: n.id as WaypointId, x: n.x, y: n.y };
+    nodes.push(node);
+  }
+
+  for (const pid of portIds) {
+    if (!linkedPortIds.has(pid)) {
+      return err(`Port ${pid} is not linked to any waypoint node`);
+    }
+  }
+
+  const edges: WaypointEdge[] = [];
+  const adjacency = new Map<string, string[]>();
+  for (const id of nodeIds) adjacency.set(id, []);
+
+  for (let i = 0; i < raw.edges.length; i++) {
+    const e = raw.edges[i];
+    if (!isRecord(e) || typeof e.from !== 'string' || typeof e.to !== 'string') {
+      return err(`waypoints.edges[${i}] is invalid`);
+    }
+    if (!nodeIds.has(e.from) || !nodeIds.has(e.to)) {
+      return err(`waypoints.edges[${i}] references unknown node: ${e.from} -> ${e.to}`);
+    }
+    edges.push({ from: e.from as WaypointId, to: e.to as WaypointId });
+    adjacency.get(e.from)?.push(e.to);
+    adjacency.get(e.to)?.push(e.from);
+  }
+
+  // BFS connectivity check across the entire maritime graph.
+  const firstNode = nodes[0];
+  if (firstNode) {
+    const visited = new Set<string>([firstNode.id]);
+    const queue: string[] = [firstNode.id];
+    while (queue.length > 0) {
+      const current = queue.shift();
+      if (!current) continue;
+      for (const neighbor of adjacency.get(current) ?? []) {
+        if (!visited.has(neighbor)) {
+          visited.add(neighbor);
+          queue.push(neighbor);
+        }
+      }
+    }
+    if (visited.size !== nodeIds.size) {
+      const isolated = [...nodeIds].filter((id) => !visited.has(id));
+      return err(`Waypoint graph is disconnected; unreachable nodes: ${isolated.join(', ')}`);
+    }
+  }
+
+  return ok({ nodes, edges });
+}
+
+export function validateStaticGameData(input: {
+  goods: unknown;
+  ships: unknown;
+  ports: unknown;
+  waypoints: unknown;
+  geometry: unknown;
+}): Result<StaticGameData, string> {
+  if (!Array.isArray(input.goods) || input.goods.length === 0) {
+    return err('goods must be a non-empty array');
+  }
+  const goods: GoodDef[] = [];
+  const goodsById = new Map<GoodId, GoodDef>();
+  const goodIdStrings = new Set<string>();
+  for (let i = 0; i < input.goods.length; i++) {
+    const parsed = parseGood(input.goods[i], i);
+    if (!parsed.ok) return parsed;
+    if (goodsById.has(parsed.value.id)) {
+      return err(`Duplicate goodId: ${parsed.value.id}`);
+    }
+    goods.push(parsed.value);
+    goodsById.set(parsed.value.id, parsed.value);
+    goodIdStrings.add(parsed.value.id);
+  }
+
+  if (!Array.isArray(input.ships) || input.ships.length === 0) {
+    return err('ships must be a non-empty array');
+  }
+  const ships: ShipDef[] = [];
+  const shipsById = new Map<ShipId, ShipDef>();
+  const shipIdStrings = new Set<string>();
+  for (let i = 0; i < input.ships.length; i++) {
+    const parsed = parseShip(input.ships[i], i);
+    if (!parsed.ok) return parsed;
+    if (shipsById.has(parsed.value.id)) {
+      return err(`Duplicate shipId: ${parsed.value.id}`);
+    }
+    ships.push(parsed.value);
+    shipsById.set(parsed.value.id, parsed.value);
+    shipIdStrings.add(parsed.value.id);
+  }
+
+  const geomResult = parseGeometry(input.geometry);
+  if (!geomResult.ok) return geomResult;
+  const geometry = geomResult.value;
+
+  if (!Array.isArray(input.ports) || input.ports.length === 0) {
+    return err('ports must be a non-empty array');
+  }
+  const ports: PortDef[] = [];
+  const portsById = new Map<PortId, PortDef>();
+  const portIdStrings = new Set<string>();
+  for (let i = 0; i < input.ports.length; i++) {
+    const parsed = parsePort(input.ports[i], i, shipIdStrings, goodIdStrings);
+    if (!parsed.ok) return parsed;
+    if (portsById.has(parsed.value.id)) {
+      return err(`Duplicate portId: ${parsed.value.id}`);
+    }
+    if (isPointOnLand(parsed.value.x, parsed.value.y, geometry)) {
+      return err(`Port ${parsed.value.id} sits on land at (${parsed.value.x}, ${parsed.value.y})`);
+    }
+    ports.push(parsed.value);
+    portsById.set(parsed.value.id, parsed.value);
+    portIdStrings.add(parsed.value.id);
+  }
+
+  const wpResult = parseWaypoints(input.waypoints, portIdStrings, geometry);
+  if (!wpResult.ok) return wpResult;
+
+  return ok({
+    goods,
+    goodsById,
+    ships,
+    shipsById,
+    ports,
+    portsById,
+    waypoints: wpResult.value,
+    geometry,
+  });
+}

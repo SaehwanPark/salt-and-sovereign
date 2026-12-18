@@ -1,0 +1,318 @@
+{
+  "nodes": [
+    {
+      "id": "wp_lisbon",
+      "x": 58,
+      "y": 438,
+      "portId": "lisbon"
+    },
+    {
+      "id": "wp_seville",
+      "x": 168,
+      "y": 562,
+      "portId": "seville"
+    },
+    {
+      "id": "wp_valencia",
+      "x": 438,
+      "y": 408,
+      "portId": "valencia"
+    },
+    {
+      "id": "wp_marseille",
+      "x": 656,
+      "y": 218,
+      "portId": "marseille"
+    },
+    {
+      "id": "wp_genoa",
+      "x": 798,
+      "y": 156,
+      "portId": "genoa"
+    },
+    {
+      "id": "wp_venice",
+      "x": 944,
+      "y": 104,
+      "portId": "venice"
+    },
+    {
+      "id": "wp_ragusa",
+      "x": 1152,
+      "y": 244,
+      "portId": "ragusa"
+    },
+    {
+      "id": "wp_naples",
+      "x": 1004,
+      "y": 334,
+      "portId": "naples"
+    },
+    {
+      "id": "wp_tunis",
+      "x": 872,
+      "y": 518,
+      "portId": "tunis"
+    },
+    {
+      "id": "wp_alexandria",
+      "x": 1620,
+      "y": 822,
+      "portId": "alexandria"
+    },
+    {
+      "id": "sea_st_vincent",
+      "x": 48,
+      "y": 572
+    },
+    {
+      "id": "sea_gibraltar_w",
+      "x": 195,
+      "y": 588
+    },
+    {
+      "id": "sea_gibraltar_e",
+      "x": 262,
+      "y": 586
+    },
+    {
+      "id": "sea_alboran",
+      "x": 410,
+      "y": 560
+    },
+    {
+      "id": "sea_balearic",
+      "x": 528,
+      "y": 360
+    },
+    {
+      "id": "sea_lion_gulf",
+      "x": 640,
+      "y": 292
+    },
+    {
+      "id": "sea_ligurian",
+      "x": 768,
+      "y": 242
+    },
+    {
+      "id": "sea_corsica_n",
+      "x": 835,
+      "y": 200
+    },
+    {
+      "id": "sea_tyrrhenian",
+      "x": 918,
+      "y": 374
+    },
+    {
+      "id": "sea_sardinia_w",
+      "x": 706,
+      "y": 420
+    },
+    {
+      "id": "sea_sardinia_s",
+      "x": 770,
+      "y": 505
+    },
+    {
+      "id": "sea_sicily_w",
+      "x": 915,
+      "y": 488
+    },
+    {
+      "id": "sea_sicily_s",
+      "x": 1005,
+      "y": 562
+    },
+    {
+      "id": "sea_ionian",
+      "x": 1168,
+      "y": 524
+    },
+    {
+      "id": "sea_otranto",
+      "x": 1200,
+      "y": 356
+    },
+    {
+      "id": "sea_adriatic_mid",
+      "x": 1084,
+      "y": 214
+    },
+    {
+      "id": "sea_crete_w",
+      "x": 1316,
+      "y": 632
+    },
+    {
+      "id": "sea_crete_s",
+      "x": 1468,
+      "y": 686
+    },
+    {
+      "id": "sea_levant_sw",
+      "x": 1568,
+      "y": 760
+    },
+    {
+      "id": "sea_alicante",
+      "x": 486,
+      "y": 478
+    }
+  ],
+  "edges": [
+    {
+      "from": "wp_lisbon",
+      "to": "sea_st_vincent"
+    },
+    {
+      "from": "sea_st_vincent",
+      "to": "wp_seville"
+    },
+    {
+      "from": "wp_seville",
+      "to": "sea_gibraltar_w"
+    },
+    {
+      "from": "sea_gibraltar_w",
+      "to": "sea_gibraltar_e"
+    },
+    {
+      "from": "sea_gibraltar_e",
+      "to": "sea_alboran"
+    },
+    {
+      "from": "sea_alboran",
+      "to": "sea_balearic"
+    },
+    {
+      "from": "wp_valencia",
+      "to": "sea_balearic"
+    },
+    {
+      "from": "sea_balearic",
+      "to": "sea_lion_gulf"
+    },
+    {
+      "from": "sea_lion_gulf",
+      "to": "wp_marseille"
+    },
+    {
+      "from": "wp_marseille",
+      "to": "sea_ligurian"
+    },
+    {
+      "from": "sea_ligurian",
+      "to": "wp_genoa"
+    },
+    {
+      "from": "wp_genoa",
+      "to": "sea_corsica_n"
+    },
+    {
+      "from": "sea_ligurian",
+      "to": "sea_corsica_n"
+    },
+    {
+      "from": "sea_corsica_n",
+      "to": "sea_tyrrhenian"
+    },
+    {
+      "from": "sea_tyrrhenian",
+      "to": "wp_naples"
+    },
+    {
+      "from": "sea_balearic",
+      "to": "sea_sardinia_w"
+    },
+    {
+      "from": "sea_lion_gulf",
+      "to": "sea_sardinia_w"
+    },
+    {
+      "from": "sea_sardinia_w",
+      "to": "sea_sardinia_s"
+    },
+    {
+      "from": "sea_sardinia_s",
+      "to": "wp_tunis"
+    },
+    {
+      "from": "sea_sardinia_s",
+      "to": "sea_sicily_w"
+    },
+    {
+      "from": "sea_tyrrhenian",
+      "to": "sea_sicily_w"
+    },
+    {
+      "from": "wp_tunis",
+      "to": "sea_sicily_w"
+    },
+    {
+      "from": "wp_tunis",
+      "to": "sea_sicily_s"
+    },
+    {
+      "from": "sea_sicily_w",
+      "to": "sea_sicily_s"
+    },
+    {
+      "from": "sea_sicily_s",
+      "to": "sea_ionian"
+    },
+    {
+      "from": "sea_ionian",
+      "to": "sea_otranto"
+    },
+    {
+      "from": "sea_otranto",
+      "to": "wp_ragusa"
+    },
+    {
+      "from": "wp_ragusa",
+      "to": "sea_adriatic_mid"
+    },
+    {
+      "from": "sea_adriatic_mid",
+      "to": "wp_venice"
+    },
+    {
+      "from": "sea_otranto",
+      "to": "sea_adriatic_mid"
+    },
+    {
+      "from": "sea_ionian",
+      "to": "sea_crete_w"
+    },
+    {
+      "from": "sea_crete_w",
+      "to": "sea_crete_s"
+    },
+    {
+      "from": "sea_crete_s",
+      "to": "sea_levant_sw"
+    },
+    {
+      "from": "sea_levant_sw",
+      "to": "wp_alexandria"
+    },
+    {
+      "from": "sea_alboran",
+      "to": "sea_sardinia_s"
+    },
+    {
+      "from": "sea_alboran",
+      "to": "sea_alicante"
+    },
+    {
+      "from": "sea_alicante",
+      "to": "wp_valencia"
+    },
+    {
+      "from": "sea_alicante",
+      "to": "sea_balearic"
+    }
+  ]
+}

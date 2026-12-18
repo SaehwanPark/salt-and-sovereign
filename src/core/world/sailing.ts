@@ -1,0 +1,377 @@
+import { clamp, distance, isShipBlocked, lerpAngle, normalizeAngle } from '../geometry.ts';
+import { randomRange } from '../rng.ts';
+import { advanceMarketsOneDay, getUsedCargo, recordPortLedger } from '../economy/market.ts';
+import { err, ok, WORLD_CONSTANTS } from '../types.ts';
+import type {
+  GameState,
+  PortDef,
+  PortId,
+  Result,
+  StaticGameData,
+  WindState,
+} from '../types.ts';
+
+export interface SailingInput {
+  readonly dtSeconds: number;
+  readonly speedScale: 0 | 1 | 2;
+  /** Desired heading in radians, or null to coast/stop. */
+  readonly desiredHeadingRad: number | null;
+  /** Throttle in [0, 1]. */
+  readonly throttle: number;
+}
+
+export interface SailingStepResult {
+  readonly state: GameState;
+  readonly dayAdvanced: boolean;
+  readonly collidedLand: boolean;
+  readonly rescuedToPortId: PortId | null;
+  readonly windSpeedFactor: number;
+}
+
+/**
+ * Computes sail efficiency multiplier from heading vs wind direction.
+ * Tailwind (aligned) is fastest, crosswind is solid, direct headwind is slowest (never 0).
+ */
+export function computeWindEfficiency(
+  headingRad: number,
+  wind: WindState,
+  shipWindEfficiency: number,
+): number {
+  const diff = Math.abs(normalizeAngle(headingRad - wind.angleRad));
+  // cos(0)=1 (tailwind), cos(PI/2)=0 (beam reach), cos(PI)=-1 (headwind)
+  const alignment = Math.cos(diff);
+  const raw = 0.72 + alignment * 0.38 * wind.strength;
+  const scaled = 1 + (raw - 1) * shipWindEfficiency;
+  return clamp(scaled, 0.38, 1.55);
+}
+
+export function getSupplyConsumptionPerDay(state: GameState, data: StaticGameData): {
+  readonly foodPerDay: number;
+  readonly waterPerDay: number;
+} {
+  const shipDef = data.shipsById.get(state.ship.shipId);
+  const shipFactor = shipDef?.foodPerDay ?? 1;
+  const crew = Math.max(1, state.ship.crew);
+  return {
+    foodPerDay: crew * WORLD_CONSTANTS.RESUPPLY_FOOD_PER_CREW_DAY * (0.6 + shipFactor * 0.4),
+    waterPerDay: crew * WORLD_CONSTANTS.RESUPPLY_WATER_PER_CREW_DAY * (0.6 + shipFactor * 0.4),
+  };
+}
+
+export function getDaysOfSupplies(state: GameState, data: StaticGameData): {
+  readonly foodDays: number;
+  readonly waterDays: number;
+} {
+  const { foodPerDay, waterPerDay } = getSupplyConsumptionPerDay(state, data);
+  return {
+    foodDays: foodPerDay > 0 ? Math.floor(state.ship.food / foodPerDay) : 999,
+    waterDays: waterPerDay > 0 ? Math.floor(state.ship.water / waterPerDay) : 999,
+  };
+}
+
+export function getWindCompassLabel(angleRad: number): string {
+  // Compass shows where wind blows TOWARD (arrows in map match this).
+  const deg = ((angleRad * 180) / Math.PI + 360) % 360;
+  if (deg >= 337.5 || deg < 22.5) return '동풍';
+  if (deg < 67.5) return '남동풍';
+  if (deg < 112.5) return '남풍';
+  if (deg < 157.5) return '남서풍';
+  if (deg < 202.5) return '서풍';
+  if (deg < 247.5) return '북서풍';
+  if (deg < 292.5) return '북풍';
+  return '북동풍';
+}
+
+export function findNearestPort(
+  x: number,
+  y: number,
+  data: StaticGameData,
+): { readonly port: PortDef; readonly dist: number } | null {
+  let best: PortDef | null = null;
+  let bestDist = Infinity;
+  for (const port of data.ports) {
+    const d = distance(x, y, port.x, port.y);
+    if (d < bestDist) {
+      bestDist = d;
+      best = port;
+    }
+  }
+  return best ? { port: best, dist: bestDist } : null;
+}
+
+function evolveWind(
+  wind: WindState,
+  rngState: number,
+  dayChanged: boolean,
+  dtDays: number,
+): { readonly wind: WindState; readonly rngState: number } {
+  let nextRng = rngState;
+  let targetAngleRad = wind.targetAngleRad;
+  let targetStrength = wind.targetStrength;
+
+  if (dayChanged) {
+    const roll = randomRange(nextRng, 0, 1);
+    nextRng = roll.state;
+    // Shift target wind roughly every 2-3 days for readable tactical sailing.
+    if (roll.value < 0.4) {
+      const delta = randomRange(nextRng, -1.1, 1.1);
+      nextRng = delta.state;
+      targetAngleRad = normalizeAngle(wind.targetAngleRad + delta.value);
+      const str = randomRange(nextRng, 0.65, 1.35);
+      nextRng = str.state;
+      targetStrength = str.value;
+    }
+  }
+
+  const blend = clamp(dtDays * 0.65, 0, 0.25);
+  return {
+    rngState: nextRng,
+    wind: {
+      angleRad: lerpAngle(wind.angleRad, targetAngleRad, blend),
+      strength: wind.strength + (targetStrength - wind.strength) * blend,
+      targetAngleRad,
+      targetStrength,
+    },
+  };
+}
+
+export function advanceSailingStep(
+  state: GameState,
+  data: StaticGameData,
+  input: SailingInput,
+): SailingStepResult {
+  const shipDef = data.shipsById.get(state.ship.shipId);
+  if (state.status.kind === 'docked' || input.speedScale === 0 || input.dtSeconds <= 0 || !shipDef) {
+    return {
+      state,
+      dayAdvanced: false,
+      collidedLand: false,
+      rescuedToPortId: null,
+      windSpeedFactor: shipDef
+        ? computeWindEfficiency(state.ship.headingRad, state.wind, shipDef.windEfficiency)
+        : 1,
+    };
+  }
+
+  const dt = Math.min(input.dtSeconds, 0.1) * input.speedScale;
+  const throttle = clamp(input.throttle, 0, 1);
+
+  let nextHeading = state.ship.headingRad;
+  if (input.desiredHeadingRad !== null && throttle > 0) {
+    const turnRate = 3.2 * clamp(120 / shipDef.speed, 0.75, 1.25);
+    nextHeading = lerpAngle(state.ship.headingRad, input.desiredHeadingRad, clamp(turnRate * dt, 0, 1));
+  }
+
+  const windSpeedFactor = computeWindEfficiency(nextHeading, state.wind, shipDef.windEfficiency);
+  const cargoLoadRatio = clamp(getUsedCargo(state.ship.cargo, data) / Math.max(1, shipDef.maxCargo), 0, 1);
+  const loadFactor = 1 - cargoLoadRatio * 0.16;
+  const crewFactor =
+    state.ship.crew >= shipDef.minCrew ? 1 : clamp(state.ship.crew / Math.max(1, shipDef.minCrew), 0.55, 1);
+  const hullFactor = state.ship.hull > 20 ? 1 : 0.78;
+
+  const moveSpeed = shipDef.speed * windSpeedFactor * loadFactor * crewFactor * hullFactor * throttle;
+  const dx = Math.cos(nextHeading) * moveSpeed * dt;
+  const dy = Math.sin(nextHeading) * moveSpeed * dt;
+
+  let nextX = state.ship.x;
+  let nextY = state.ship.y;
+  let collidedLand = false;
+
+  if (throttle > 0) {
+    const candidateX = state.ship.x + dx;
+    const candidateY = state.ship.y + dy;
+    const radius = WORLD_CONSTANTS.SHIP_COLLISION_RADIUS;
+
+    if (!isShipBlocked(candidateX, candidateY, radius, data.geometry)) {
+      nextX = candidateX;
+      nextY = candidateY;
+    } else {
+      collidedLand = true;
+      // Slide along X or Y independently so coastal navigation feels smooth.
+      if (!isShipBlocked(candidateX, state.ship.y, radius, data.geometry)) {
+        nextX = candidateX;
+      } else if (!isShipBlocked(state.ship.x, candidateY, radius, data.geometry)) {
+        nextY = candidateY;
+      }
+    }
+  }
+
+  const movedDist = distance(state.ship.x, state.ship.y, nextX, nextY);
+  const dtDays = dt * WORLD_CONSTANTS.DAYS_PER_SECOND_AT_1X;
+  const totalProgress = state.dayProgress + dtDays;
+  const wholeDays = Math.floor(totalProgress);
+  const nextDayProgress = totalProgress - wholeDays;
+  const nextDay = state.day + wholeDays;
+  const dayAdvanced = wholeDays > 0;
+
+  const { foodPerDay, waterPerDay } = getSupplyConsumptionPerDay(state, data);
+  const nextFood = Math.max(0, state.ship.food - foodPerDay * dtDays);
+  const nextWater = Math.max(0, state.ship.water - waterPerDay * dtDays);
+  let nextMorale = state.ship.morale;
+  let nextHull = state.ship.hull;
+
+  const outOfSupplies = nextFood <= 0.01 || nextWater <= 0.01;
+  if (outOfSupplies) {
+    nextMorale = Math.max(0, nextMorale - 9 * dtDays);
+    nextHull = Math.max(0, nextHull - 4 * dtDays);
+  } else if (dayAdvanced) {
+    nextMorale = Math.max(25, nextMorale - 0.6 * wholeDays);
+  }
+
+  const evolved = evolveWind(state.wind, state.rngState, dayAdvanced, dtDays);
+  let nextMarkets = state.markets;
+  if (dayAdvanced) {
+    for (let d = 1; d <= wholeDays; d++) {
+      nextMarkets = advanceMarketsOneDay(nextMarkets, state.day + d);
+    }
+  }
+
+  const nearest = findNearestPort(nextX, nextY, data);
+  const canDockPortId =
+    nearest && nearest.dist <= WORLD_CONSTANTS.DOCK_RADIUS ? nearest.port.id : null;
+
+  let nextState: GameState = {
+    ...state,
+    rngState: evolved.rngState,
+    day: nextDay,
+    dayProgress: nextDayProgress,
+    wind: evolved.wind,
+    markets: nextMarkets,
+    ship: {
+      ...state.ship,
+      x: nextX,
+      y: nextY,
+      headingRad: nextHeading,
+      food: Math.round(nextFood * 100) / 100,
+      water: Math.round(nextWater * 100) / 100,
+      morale: Math.round(nextMorale * 10) / 10,
+      hull: Math.round(nextHull * 10) / 10,
+    },
+    status: {
+      kind: 'sailing',
+      nearestPortId: nearest ? nearest.port.id : null,
+      canDockPortId,
+    },
+    stats: {
+      ...state.stats,
+      distanceSailed: state.stats.distanceSailed + movedDist,
+    },
+  };
+
+  // Soft-lock safeguard: emergency rescue tow when morale or hull hits critical zero.
+  let rescuedToPortId: PortId | null = null;
+  if (nextState.ship.morale <= 0 || nextState.ship.hull <= 0) {
+    const rescuePort = nearest ? nearest.port : data.ports[0];
+    if (rescuePort) {
+      rescuedToPortId = rescuePort.id;
+      const salvageFee = Math.min(nextState.ducats, Math.max(120, Math.round(nextState.ducats * 0.18)));
+      const visited = nextState.stats.portsVisited.includes(rescuePort.id)
+        ? nextState.stats.portsVisited
+        : [...nextState.stats.portsVisited, rescuePort.id];
+      const portMarket = nextState.markets[rescuePort.id];
+      nextState = {
+        ...nextState,
+        ducats: Math.max(0, nextState.ducats - salvageFee),
+        ship: {
+          ...nextState.ship,
+          x: rescuePort.x,
+          y: rescuePort.y,
+          hull: Math.max(Math.round(shipDef.maxHull * 0.4), nextState.ship.hull),
+          morale: 45,
+          food: Math.max(8, nextState.ship.food),
+          water: Math.max(8, nextState.ship.water),
+        },
+        status: { kind: 'docked', portId: rescuePort.id },
+        ledger: portMarket
+          ? recordPortLedger(nextState.ledger, rescuePort.id, nextState.day, portMarket)
+          : nextState.ledger,
+        stats: {
+          ...nextState.stats,
+          portsVisited: visited,
+          rescueCount: nextState.stats.rescueCount + 1,
+        },
+        recentLog: [
+          {
+            id: nextState.nextLogId,
+            day: nextState.day,
+            text: `보급 고갈·파손으로 ${rescuePort.name}에 긴급 예인되었습니다 (-${salvageFee.toLocaleString()} 두카트).`,
+            tone: 'warning' as const,
+          },
+          ...nextState.recentLog,
+        ].slice(0, 20),
+        nextLogId: nextState.nextLogId + 1,
+      };
+    }
+  }
+
+  return {
+    state: nextState,
+    dayAdvanced,
+    collidedLand,
+    rescuedToPortId,
+    windSpeedFactor,
+  };
+}
+
+export function dockAtPort(
+  state: GameState,
+  data: StaticGameData,
+  portId: PortId,
+): Result<GameState, 'UNKNOWN_PORT' | 'TOO_FAR'> {
+  const port = data.portsById.get(portId);
+  if (!port) return err('UNKNOWN_PORT');
+  const d = distance(state.ship.x, state.ship.y, port.x, port.y);
+  if (d > WORLD_CONSTANTS.DOCK_RADIUS + 8) return err('TOO_FAR');
+
+  const portMarket = state.markets[portId];
+  const visited = state.stats.portsVisited.includes(portId)
+    ? state.stats.portsVisited
+    : [...state.stats.portsVisited, portId];
+
+  return ok({
+    ...state,
+    ship: { ...state.ship, x: port.x, y: port.y },
+    status: { kind: 'docked', portId },
+    ledger: portMarket
+      ? recordPortLedger(state.ledger, portId, state.day, portMarket)
+      : state.ledger,
+    stats: { ...state.stats, portsVisited: visited },
+    recentLog: [
+      {
+        id: state.nextLogId,
+        day: state.day,
+        text: `${port.name} 항구에 입항했습니다.`,
+        tone: 'info' as const,
+      },
+      ...state.recentLog,
+    ].slice(0, 20),
+    nextLogId: state.nextLogId + 1,
+  });
+}
+
+export function setSail(
+  state: GameState,
+  data: StaticGameData,
+): Result<GameState, 'ALREADY_SAILING' | 'NO_SUPPLIES'> {
+  if (state.status.kind !== 'docked') return err('ALREADY_SAILING');
+  if (state.ship.food < 0.5 || state.ship.water < 0.5) return err('NO_SUPPLIES');
+  const port = data.portsById.get(state.status.portId);
+  return ok({
+    ...state,
+    status: {
+      kind: 'sailing',
+      nearestPortId: state.status.portId,
+      canDockPortId: state.status.portId,
+    },
+    recentLog: [
+      {
+        id: state.nextLogId,
+        day: state.day,
+        text: `${port ? port.name : '항구'}에서 출항했습니다.`,
+        tone: 'info' as const,
+      },
+      ...state.recentLog,
+    ].slice(0, 20),
+    nextLogId: state.nextLogId + 1,
+  });
+}
