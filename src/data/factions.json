@@ -1,0 +1,150 @@
+[
+  {
+    "id": "portugal",
+    "name": "포르투갈 왕국",
+    "shortName": "포르투갈",
+    "englishName": "Kingdom of Portugal",
+    "color": "#2f6b9a",
+    "crestSymbol": "✦",
+    "isMajor": true,
+    "homePortId": "lisbon",
+    "description": "대서양 항로 개척을 이끄는 해양 왕국. 리스본을 거점으로 향신료와 포도주 무역을 장악하려 합니다.",
+    "initialTreasury": 4200,
+    "initialNavalStrength": 72,
+    "initialRelations": {
+      "spain": 22,
+      "france": 5,
+      "genoa": 10,
+      "venice": -8,
+      "mamluk": -18
+    }
+  },
+  {
+    "id": "spain",
+    "name": "에스파냐 왕국",
+    "shortName": "에스파냐",
+    "englishName": "Crown of Spain",
+    "color": "#b43a2b",
+    "crestSymbol": "♛",
+    "isMajor": true,
+    "homePortId": "seville",
+    "description": "세비야·발렌시아·나폴리를 아우르는 지중해 최강대국. 프랑스와 패권을 다투며 강력한 함대를 유지합니다.",
+    "initialTreasury": 5800,
+    "initialNavalStrength": 88,
+    "initialRelations": {
+      "portugal": 22,
+      "france": -68,
+      "genoa": 18,
+      "venice": 0,
+      "mamluk": -28
+    }
+  },
+  {
+    "id": "france",
+    "name": "프랑스 왕국",
+    "shortName": "프랑스",
+    "englishName": "Kingdom of France",
+    "color": "#3d5a99",
+    "crestSymbol": "⚜",
+    "isMajor": true,
+    "homePortId": "marseille",
+    "description": "마르세유를 바탕으로 서지중해와 이탈리아 반도를 넘보는 왕국. 에스파냐와 잦은 사략전을 벌입니다.",
+    "initialTreasury": 4600,
+    "initialNavalStrength": 70,
+    "initialRelations": {
+      "portugal": 5,
+      "spain": -68,
+      "genoa": -20,
+      "venice": 12,
+      "mamluk": 15
+    }
+  },
+  {
+    "id": "genoa",
+    "name": "제노바 공화국",
+    "shortName": "제노바",
+    "englishName": "Republic of Genoa",
+    "color": "#c05621",
+    "crestSymbol": "⛨",
+    "isMajor": true,
+    "homePortId": "genoa",
+    "description": "조선술과 금융업이 융성한 해양 공화국. 베네치아와 오랜 상업적 경쟁 관계에 있습니다.",
+    "initialTreasury": 4400,
+    "initialNavalStrength": 64,
+    "initialRelations": {
+      "portugal": 10,
+      "spain": 18,
+      "france": -20,
+      "venice": -38,
+      "mamluk": -6
+    }
+  },
+  {
+    "id": "venice",
+    "name": "베네치아 공화국",
+    "shortName": "베네치아",
+    "englishName": "Republic of Venice",
+    "color": "#8b1e3f",
+    "crestSymbol": "⚓",
+    "isMajor": true,
+    "homePortId": "venice",
+    "description": "아드리아해의 여왕이자 동방 무역의 중개자. 정교한 갤리 함대와 부유한 국고를 자랑합니다.",
+    "initialTreasury": 5000,
+    "initialNavalStrength": 74,
+    "initialRelations": {
+      "portugal": -8,
+      "spain": 0,
+      "france": 12,
+      "genoa": -38,
+      "mamluk": 28
+    }
+  },
+  {
+    "id": "mamluk",
+    "name": "이집트 술탄국",
+    "shortName": "이집트",
+    "englishName": "Mamluk Sultanate",
+    "color": "#2f6f4e",
+    "crestSymbol": "☾",
+    "isMajor": true,
+    "homePortId": "alexandria",
+    "description": "나일강 하구 알렉산드리아를 지배하는 동방 교역의 관문. 향신료와 비단의 핵심 공급처입니다.",
+    "initialTreasury": 5200,
+    "initialNavalStrength": 76,
+    "initialRelations": {
+      "portugal": -18,
+      "spain": -28,
+      "france": 15,
+      "genoa": -6,
+      "venice": 28
+    }
+  },
+  {
+    "id": "free",
+    "name": "자유무역 도시",
+    "shortName": "자유항",
+    "englishName": "Free Trade City",
+    "color": "#a1824a",
+    "crestSymbol": "⚖",
+    "isMajor": false,
+    "homePortId": "ragusa",
+    "description": "어느 강대국에도 속하지 않는 중립 자유항. 모든 항해사와 사면 중개인을 받아들입니다.",
+    "initialTreasury": 2200,
+    "initialNavalStrength": 28,
+    "initialRelations": {}
+  },
+  {
+    "id": "pirates",
+    "name": "바르바리 무법단",
+    "shortName": "해적",
+    "englishName": "Barbary Outlaws",
+    "color": "#4b3e37",
+    "crestSymbol": "☠",
+    "isMajor": false,
+    "homePortId": "tunis",
+    "description": "국적 불문 상선을 노리는 무법자들의 느슨한 연대. 튀니스 무법항에서는 현상수배자도 은신과 사면 거래가 가능합니다.",
+    "initialTreasury": 1800,
+    "initialNavalStrength": 40,
+    "initialRelations": {}
+  }
+]

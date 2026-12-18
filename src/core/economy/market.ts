@@ -18,6 +18,7 @@ import type {
 } from '../types.ts';
 import { getPortEventInfo } from './events.ts';
 import { getSeasonInfo, getSeasonMultiplier } from './season.ts';
+import { getPortTariffAdjustment } from '../diplomacy/factions.ts';
 
 export type TradeError =
   | 'NOT_DOCKED'
@@ -225,12 +226,13 @@ export function getQuoteContextForState(
   portId: PortId,
 ): PriceQuoteContext {
   const bonuses = computeOfficerBonuses(state.hiredOfficerIds, data);
+  const tariff = getPortTariffAdjustment(state, data, portId);
   return {
     portId,
     day: state.day,
     worldEvents: state.worldEvents,
-    buyDiscountPct: bonuses.buyDiscountPct,
-    sellBonusPct: bonuses.sellBonusPct,
+    buyDiscountPct: bonuses.buyDiscountPct + tariff.buyDiscountPct,
+    sellBonusPct: bonuses.sellBonusPct + tariff.sellBonusPct,
   };
 }
 

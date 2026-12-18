@@ -3,6 +3,7 @@ import { getDefaultCabins, getEffectiveShipStats } from '../fleet/cabins.ts';
 import { computeOfficerBonuses } from '../fleet/officers.ts';
 import { getShipTradeInValue } from '../fleet/shipyard.ts';
 import { getUsedCargo, recordPortLedger } from '../economy/market.ts';
+import { applyCombatDiplomacyRipple } from '../diplomacy/factions.ts';
 import { findNearestPort } from '../world/sailing.ts';
 import { removeNpcFleet, setNpcFleetCooldown } from '../world/npcFleets.ts';
 import { randomInt, randomRange } from '../rng.ts';
@@ -163,6 +164,7 @@ export function createNavalBattle(
     windHeading: snapAngleToHeading(state.wind.angleRad),
     fleetId: fleet.id,
     enemyKind: fleet.kind,
+    enemyFactionId: fleet.factionId,
     enemyCaptain: fleet.captainName,
     player: {
       name: playerDef.name,
@@ -558,6 +560,7 @@ export function applyBattleResolution(
   let nextCrew = Math.max(1, Math.round(battle.player.crew));
   let nextMorale = battle.player.morale;
   let nextFleets = state.npcFleets;
+  let nextDiplomacy = state.diplomacy;
   let nextStats = state.stats;
   let nextStatus = state.status;
   let nextX = state.ship.x;
@@ -596,18 +599,26 @@ export function applyBattleResolution(
   };
 
   if (battle.phase.kind === 'victory_sunk') {
+    const targetFleet = state.npcFleets.find((f) => f.id === battle.fleetId);
     nextDucats += battle.phase.loot.ducats;
     const overflow = plunderCargo(battle.phase.loot.cargo);
     nextDucats += overflow;
+    let diploNote = '';
+    if (targetFleet) {
+      const ripple = applyCombatDiplomacyRipple(state, data, targetFleet);
+      nextDiplomacy = ripple.diplomacy;
+      diploNote = ` · ${ripple.summary}`;
+    }
     nextFleets = removeNpcFleet(nextFleets, battle.fleetId);
     nextStats = {
       ...nextStats,
       battlesWon: nextStats.battlesWon + 1,
       shipsSunk: nextStats.shipsSunk + 1,
     };
-    logText = `${battle.enemy.name} 격침 승리! +${(battle.phase.loot.ducats + overflow).toLocaleString()} 두카트 전리품 획득`;
+    logText = `${battle.enemy.name} 격침 승리! +${(battle.phase.loot.ducats + overflow).toLocaleString()} 두카트 전리품 획득${diploNote}`;
     logTone = 'gold';
   } else if (battle.phase.kind === 'victory_captured') {
+    const targetFleet = state.npcFleets.find((f) => f.id === battle.fleetId);
     nextDucats += battle.phase.loot.ducats;
     const choice: CaptureChoice = captureChoice ?? 'sell_prize';
     let prizeNote = '';
@@ -630,6 +641,12 @@ export function applyBattleResolution(
       nextDucats += battle.phase.loot.prizeShipValue;
       prizeNote = `나포선 경매 매각 +${battle.phase.loot.prizeShipValue.toLocaleString()}`;
     }
+    let diploNote = '';
+    if (targetFleet) {
+      const ripple = applyCombatDiplomacyRipple(state, data, targetFleet);
+      nextDiplomacy = ripple.diplomacy;
+      diploNote = ` · ${ripple.summary}`;
+    }
     const overflow = plunderCargo(battle.phase.loot.cargo);
     nextDucats += overflow;
     nextFleets = removeNpcFleet(nextFleets, battle.fleetId);
@@ -639,7 +656,7 @@ export function applyBattleResolution(
       shipsCaptured: nextStats.shipsCaptured + 1,
       galleonAcquired: nextStats.galleonAcquired || nextShipId === WORLD_CONSTANTS.GOAL_SHIP_ID,
     };
-    logText = `${battle.enemy.name} 나포 성공! ${prizeNote}`;
+    logText = `${battle.enemy.name} 나포 성공! ${prizeNote}${diploNote}`;
     logTone = 'gold';
   } else if (battle.phase.kind === 'fled') {
     nextFleets = setNpcFleetCooldown(
@@ -694,6 +711,7 @@ export function applyBattleResolution(
       cargo: nextCargo,
     },
     npcFleets: nextFleets,
+    diplomacy: nextDiplomacy,
     ledger: nextLedger,
     status: nextStatus,
     stats: nextStats,

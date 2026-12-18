@@ -366,6 +366,8 @@ export function buildNpcShipSpriteCanvas(kind: NpcFleetKind): HTMLCanvasElement 
     Record<NpcFleetKind, { hull: string; trim: string; sail: string; pennant: string; hl: number; hw: number; masts: number }>
   > = {
     merchant: { hull: '#5e4326', trim: '#2b7a78', sail: '#e6f2ef', pennant: '#3aa8a4', hl: 13, hw: 6, masts: 2 },
+    navy: { hull: '#2e3a4a', trim: '#c7a24a', sail: '#dde7f2', pennant: '#3b82f6', hl: 15, hw: 6.5, masts: 3 },
+    privateer: { hull: '#4a2c22', trim: '#d4a23c', sail: '#f0e2c8', pennant: '#d97706', hl: 14, hw: 6, masts: 2 },
     pirate: { hull: '#2b211e', trim: '#8a2323', sail: '#333138', pennant: '#d64545', hl: 13, hw: 5.5, masts: 2 },
     named_pirate: { hull: '#1f1716', trim: '#d4a23c', sail: '#7a1c1c', pennant: '#f4c95d', hl: 16, hw: 6.8, masts: 3 },
   };

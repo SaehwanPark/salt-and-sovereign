@@ -6,6 +6,8 @@ export * from './data/validateData.ts';
 export * from './economy/season.ts';
 export * from './economy/events.ts';
 export * from './economy/market.ts';
+export * from './diplomacy/factions.ts';
+export * from './diplomacy/macroAi.ts';
 export * from './world/sailing.ts';
 export * from './world/navigation.ts';
 export * from './world/npcFleets.ts';

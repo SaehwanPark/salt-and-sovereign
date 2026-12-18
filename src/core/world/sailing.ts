@@ -2,6 +2,8 @@ import { clamp, distance, isShipBlocked, lerpAngle, normalizeAngle } from '../ge
 import { randomRange } from '../rng.ts';
 import { advanceMarketsOneDay, getUsedCargo, recordPortLedger } from '../economy/market.ts';
 import { advanceWorldEventsOneDay } from '../economy/events.ts';
+import { canDockAtPort } from '../diplomacy/factions.ts';
+import { advanceMacroFactionAi } from '../diplomacy/macroAi.ts';
 import { getEffectiveShipStats } from '../fleet/cabins.ts';
 import { computeOfficerBonuses, rollTavernOffers } from '../fleet/officers.ts';
 import { advanceNpcFleets, respawnNpcFleetsIfNeeded } from './npcFleets.ts';
@@ -260,6 +262,8 @@ export function advanceSailingStep(
   let nextRumorId = state.nextRumorId;
   let nextTavernOffers = state.tavernOffersByPort;
   let nextTavernRefreshDay = state.tavernRefreshDay;
+  let nextDiplomacy = state.diplomacy;
+  let nextPrivateersConverted = state.stats.privateersConverted;
   let nextRecentLog = state.recentLog;
   let nextLogId = state.nextLogId;
 
@@ -310,6 +314,40 @@ export function advanceSailingStep(
       nextNpcFleets = respawned.npcFleets;
       nextNpcFleetId = respawned.nextNpcFleetId;
       nextRngState = respawned.rngState;
+      const aiStep = advanceMacroFactionAi(
+        {
+          ...state,
+          rngState: nextRngState,
+          day: targetDay,
+          worldEvents: nextWorldEvents,
+          rumors: nextRumors,
+          diplomacy: nextDiplomacy,
+          npcFleets: nextNpcFleets,
+          nextEventId,
+          nextRumorId,
+          nextNpcFleetId,
+        },
+        data,
+        targetDay,
+      );
+      nextDiplomacy = aiStep.diplomacy;
+      nextWorldEvents = aiStep.worldEvents;
+      nextRumors = aiStep.rumors;
+      nextNpcFleets = aiStep.npcFleets;
+      nextEventId = aiStep.nextEventId;
+      nextRumorId = aiStep.nextRumorId;
+      nextNpcFleetId = aiStep.nextNpcFleetId;
+      nextRngState = aiStep.rngState;
+      nextPrivateersConverted += aiStep.privateersConvertedDelta;
+      if (aiStep.logMessages.length > 0) {
+        const added = aiStep.logMessages.map((m) => ({
+          id: nextLogId++,
+          day: targetDay,
+          text: m.text,
+          tone: m.tone,
+        }));
+        nextRecentLog = [...added, ...nextRecentLog].slice(0, 20);
+      }
       nextMarkets = advanceMarketsOneDay(nextMarkets, targetDay, nextWorldEvents);
     }
   }
@@ -333,6 +371,7 @@ export function advanceSailingStep(
     nextRumorId,
     npcFleets: nextNpcFleets,
     nextNpcFleetId,
+    diplomacy: nextDiplomacy,
     recentLog: nextRecentLog,
     nextLogId,
     ship: {
@@ -353,6 +392,7 @@ export function advanceSailingStep(
     stats: {
       ...state.stats,
       distanceSailed: state.stats.distanceSailed + movedDist,
+      privateersConverted: nextPrivateersConverted,
     },
   };
 
@@ -415,16 +455,25 @@ export function dockAtPort(
   state: GameState,
   data: StaticGameData,
   portId: PortId,
-): Result<GameState, 'UNKNOWN_PORT' | 'TOO_FAR'> {
+): Result<GameState, 'UNKNOWN_PORT' | 'TOO_FAR' | 'PORT_HOSTILE'> {
   const port = data.portsById.get(portId);
   if (!port) return err('UNKNOWN_PORT');
   const d = distance(state.ship.x, state.ship.y, port.x, port.y);
   if (d > WORLD_CONSTANTS.DOCK_RADIUS + 8) return err('TOO_FAR');
 
+  const perm = canDockAtPort(state, data, portId);
+  if (!perm.allowed) return err('PORT_HOSTILE');
+
   const portMarket = state.markets[portId];
   const visited = state.stats.portsVisited.includes(portId)
     ? state.stats.portsVisited
     : [...state.stats.portsVisited, portId];
+
+  const dockText = perm.smuggled
+    ? `위장 깃발로 적대 항구 ${port.name}에 밀수 입항했습니다! (발각 주의)`
+    : port.isOutlawPort
+      ? `무법항 ${port.name}에 입항했습니다. 사면 브로커와 자유 거래가 가능합니다.`
+      : `${port.name} 항구에 입항했습니다.`;
 
   return ok({
     ...state,
@@ -438,8 +487,8 @@ export function dockAtPort(
       {
         id: state.nextLogId,
         day: state.day,
-        text: `${port.name} 항구에 입항했습니다.`,
-        tone: 'info' as const,
+        text: dockText,
+        tone: perm.smuggled ? ('warning' as const) : ('info' as const),
       },
       ...state.recentLog,
     ].slice(0, 20),

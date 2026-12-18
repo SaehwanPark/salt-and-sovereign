@@ -1,6 +1,8 @@
 import { clamp } from '../geometry.ts';
 import { getUsedCargo, advanceMarketsOneDay } from '../economy/market.ts';
 import { advanceWorldEventsOneDay } from '../economy/events.ts';
+import { getPortTariffAdjustment } from '../diplomacy/factions.ts';
+import { advanceMacroFactionAi } from '../diplomacy/macroAi.ts';
 import { getDefaultCabins, getEffectiveShipStats } from './cabins.ts';
 import { rollTavernOffers } from './officers.ts';
 import { err, ok, WORLD_CONSTANTS } from '../types.ts';
@@ -43,8 +45,10 @@ export function buyShip(
   const usedCargo = getUsedCargo(state.ship.cargo, data);
   if (usedCargo > nextStats.maxCargo) return err('CARGO_TOO_HEAVY');
 
+  const tariff = getPortTariffAdjustment(state, data, port.id);
+  const discountedPrice = Math.round(targetShip.price * (1 - tariff.shipyardDiscountPct / 100));
   const tradeInValue = getShipTradeInValue(currentShip, state.ship.hull);
-  const netCost = Math.max(0, targetShip.price - tradeInValue);
+  const netCost = Math.max(0, discountedPrice - tradeInValue);
   if (state.ducats < netCost) return err('INSUFFICIENT_FUNDS');
 
   const nextCrew = clamp(
@@ -231,6 +235,12 @@ export function restAtPort(
   let nextRumorId = state.nextRumorId;
   let tavernOffersByPort = state.tavernOffersByPort;
   let tavernRefreshDay = state.tavernRefreshDay;
+  let diplomacy = state.diplomacy;
+  let npcFleets = state.npcFleets;
+  let nextNpcFleetId = state.nextNpcFleetId;
+  let privateersConverted = state.stats.privateersConverted;
+  let extraLogs: { readonly id: number; readonly day: number; readonly text: string; readonly tone: 'info' | 'gold' | 'warning' }[] = [];
+  let nextLogId = state.nextLogId;
 
   if (data) {
     const evStep = advanceWorldEventsOneDay(
@@ -248,6 +258,37 @@ export function restAtPort(
       rngState = rolled.rngState;
       tavernRefreshDay = nextDay;
     }
+    const aiStep = advanceMacroFactionAi(
+      {
+        ...state,
+        rngState,
+        day: nextDay,
+        worldEvents,
+        rumors,
+        diplomacy,
+        npcFleets,
+        nextEventId,
+        nextRumorId,
+        nextNpcFleetId,
+      },
+      data,
+      nextDay,
+    );
+    diplomacy = aiStep.diplomacy;
+    worldEvents = aiStep.worldEvents;
+    rumors = aiStep.rumors;
+    npcFleets = aiStep.npcFleets;
+    nextEventId = aiStep.nextEventId;
+    nextRumorId = aiStep.nextRumorId;
+    nextNpcFleetId = aiStep.nextNpcFleetId;
+    rngState = aiStep.rngState;
+    privateersConverted += aiStep.privateersConvertedDelta;
+    extraLogs = aiStep.logMessages.map((m) => ({
+      id: nextLogId++,
+      day: nextDay,
+      text: m.text,
+      tone: m.tone,
+    }));
   }
 
   return ok({
@@ -266,17 +307,25 @@ export function restAtPort(
       tavernRefreshDay,
       nextEventId,
       nextRumorId,
+      diplomacy,
+      npcFleets,
+      nextNpcFleetId,
+      stats: {
+        ...state.stats,
+        privateersConverted,
+      },
       markets: advanceMarketsOneDay(state.markets, nextDay, worldEvents),
       recentLog: [
         {
-          id: state.nextLogId,
+          id: nextLogId++,
           day: nextDay,
           text: `항구에서 하루 휴식하여 선원 사기가 회복되었습니다 (-${cost.toLocaleString()} 두카트).`,
           tone: 'info' as const,
         },
+        ...extraLogs,
         ...state.recentLog,
       ].slice(0, 20),
-      nextLogId: state.nextLogId + 1,
+      nextLogId,
     },
     cost,
   });

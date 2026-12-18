@@ -5,12 +5,84 @@ export type WaypointId = string & { readonly __brand: 'WaypointId' };
 export type RegionId = string & { readonly __brand: 'RegionId' };
 export type OfficerId = string & { readonly __brand: 'OfficerId' };
 export type NpcFleetId = string & { readonly __brand: 'NpcFleetId' };
+export type FactionId = string & { readonly __brand: 'FactionId' };
 
-export type NpcFleetKind = 'merchant' | 'pirate' | 'named_pirate';
+export type FactionRelationStatus = 'war' | 'peace' | 'alliance';
+export type PlayerStanding = 'hostile' | 'neutral' | 'friendly' | 'allied';
+export type RouteRiskLevel = 'safe' | 'caution' | 'danger' | 'extreme';
+
+export interface FactionDef {
+  readonly id: FactionId;
+  readonly name: string;
+  readonly shortName: string;
+  readonly englishName: string;
+  readonly color: string;
+  readonly crestSymbol: string;
+  readonly isMajor: boolean;
+  readonly homePortId: PortId;
+  readonly description: string;
+  readonly initialTreasury: number;
+  readonly initialNavalStrength: number;
+  readonly initialRelations: Readonly<Record<string, number>>;
+}
+
+export interface FactionState {
+  readonly id: FactionId;
+  readonly treasury: number;
+  readonly navalStrength: number;
+  readonly privateerCount: number;
+  readonly lastActionDay: number;
+  readonly lastActionSummary: string;
+}
+
+export interface FactionRelation {
+  readonly score: number;
+  readonly status: FactionRelationStatus;
+  readonly sinceDay: number;
+}
+
+export interface PlayerFactionRelation {
+  /** Reputation in [-100, 100]. */
+  readonly reputation: number;
+  /** Accumulated bounty ducats owed to this faction (>= 0). */
+  readonly bounty: number;
+}
+
+export interface LetterOfMarque {
+  readonly patronFactionId: FactionId;
+  readonly issuedDay: number;
+}
+
+export interface DiplomacyDecisionLog {
+  readonly id: number;
+  readonly day: number;
+  readonly factionId: FactionId;
+  readonly targetFactionId?: FactionId;
+  readonly portId?: PortId;
+  readonly kind: 'war' | 'peace' | 'privateer' | 'blockade' | 'pirate_hunt' | 'alliance' | 'conversion';
+  readonly text: string;
+}
+
+export interface DiplomacyState {
+  readonly factions: Readonly<Record<string, FactionState>>;
+  /** Keyed by canonical sorted pair `${a}::${b}` where a < b. */
+  readonly relations: Readonly<Record<string, FactionRelation>>;
+  readonly playerRelations: Readonly<Record<string, PlayerFactionRelation>>;
+  readonly letterOfMarque: LetterOfMarque | null;
+  /** Active hoisted false flag faction ID (null = flying own neutral banner). */
+  readonly falseFlagFactionId: FactionId | null;
+  readonly lastMacroAiDay: number;
+  readonly recentDecisions: readonly DiplomacyDecisionLog[];
+  readonly nextDecisionId: number;
+}
+
+export type NpcFleetKind = 'merchant' | 'navy' | 'privateer' | 'pirate' | 'named_pirate';
 
 export interface NpcFleetState {
   readonly id: NpcFleetId;
   readonly kind: NpcFleetKind;
+  /** Owning/employing faction. For pirates: 'pirates'. For privateers: patron major faction. */
+  readonly factionId: FactionId;
   readonly name: string;
   readonly captainName: string;
   readonly shipId: ShipId;
@@ -82,6 +154,7 @@ export interface BattleState {
   readonly windHeading: BattleHeading;
   readonly fleetId: NpcFleetId;
   readonly enemyKind: NpcFleetKind;
+  readonly enemyFactionId: FactionId;
   readonly enemyCaptain: string;
   readonly player: BattleShipUnit;
   readonly enemy: BattleShipUnit;
@@ -112,7 +185,9 @@ export type WorldEventKind =
   | 'storm'
   | 'plague'
   | 'bumper_harvest'
-  | 'festival';
+  | 'festival'
+  | 'war'
+  | 'blockade';
 
 export interface WorldEvent {
   readonly id: number;
@@ -124,9 +199,10 @@ export interface WorldEvent {
   readonly description: string;
   readonly startDay: number;
   readonly durationDays: number;
+  readonly sourceFactionId?: FactionId;
 }
 
-export type RumorKind = 'event' | 'shortage' | 'opportunity' | 'season';
+export type RumorKind = 'event' | 'shortage' | 'opportunity' | 'season' | 'diplomacy' | 'war';
 
 export interface TavernRumor {
   readonly id: number;
@@ -256,6 +332,9 @@ export interface PortDef {
   readonly name: string;
   readonly englishName: string;
   readonly regionId: RegionId;
+  readonly factionId: FactionId;
+  readonly isFreePort: boolean;
+  readonly isOutlawPort: boolean;
   readonly culture: string;
   readonly x: number;
   readonly y: number;
@@ -304,6 +383,8 @@ export interface WorldGeometry {
 export interface StaticGameData {
   readonly regions: readonly RegionDef[];
   readonly regionsById: ReadonlyMap<RegionId, RegionDef>;
+  readonly factions: readonly FactionDef[];
+  readonly factionsById: ReadonlyMap<FactionId, FactionDef>;
   readonly goods: readonly GoodDef[];
   readonly goodsById: ReadonlyMap<GoodId, GoodDef>;
   readonly ships: readonly ShipDef[];
@@ -429,6 +510,7 @@ export interface GameState {
   readonly nextRumorId: number;
   readonly npcFleets: readonly NpcFleetState[];
   readonly nextNpcFleetId: number;
+  readonly diplomacy: DiplomacyState;
   readonly status: VoyageStatus;
   readonly stats: {
     readonly distanceSailed: number;
@@ -439,14 +521,16 @@ export interface GameState {
     readonly battlesWon: number;
     readonly shipsCaptured: number;
     readonly shipsSunk: number;
+    readonly privateersConverted: number;
+    readonly bountyPaid: number;
   };
   readonly recentLog: readonly LogMessage[];
   readonly nextLogId: number;
 }
 
 export const WORLD_CONSTANTS = {
-  APP_VERSION: '0.4.0',
-  SCHEMA_VERSION: 2,
+  APP_VERSION: '0.5.0',
+  SCHEMA_VERSION: 3,
   GOAL_SHIP_ID: 'galleon' as ShipId,
   DAYS_PER_SECOND_AT_1X: 0.35,
   DOCK_RADIUS: 42,
@@ -461,16 +545,27 @@ export const WORLD_CONSTANTS = {
   MAX_EVENT_MULTIPLIER: 1.55,
   FINAL_MIN_MULTIPLIER: 0.55,
   FINAL_MAX_MULTIPLIER: 2.15,
-  MAX_ACTIVE_EVENTS: 4,
-  MAX_RUMORS: 10,
+  MAX_ACTIVE_EVENTS: 6,
+  MAX_RUMORS: 12,
   MAX_HIRED_OFFICERS: 3,
   TAVERN_REFRESH_DAYS: 15,
   NPC_VISION_RADIUS: 380,
   NPC_ENCOUNTER_RADIUS: 34,
   NPC_TARGET_MERCHANTS: 5,
+  NPC_TARGET_NAVY: 4,
   NPC_TARGET_PIRATES: 4,
   NPC_TARGET_NAMED_PIRATES: 2,
+  NPC_MAX_PRIVATEERS: 4,
   NPC_COOLDOWN_DAYS: 4,
+  MACRO_AI_INTERVAL_DAYS: 5,
+  HOSTILE_REP_THRESHOLD: -40,
+  FRIENDLY_REP_THRESHOLD: 30,
+  ALLIED_REP_THRESHOLD: 70,
+  MARQUE_MIN_REP: 10,
+  MARQUE_FEE: 350,
+  PARDON_BASE_FEE: 260,
+  FALSE_FLAG_DETECT_RADIUS: 95,
+  FALSE_FLAG_BASE_DETECT_CHANCE: 0.24,
   BATTLE_GRID_W: 9,
   BATTLE_GRID_H: 7,
   BATTLE_MAX_AP: 2,

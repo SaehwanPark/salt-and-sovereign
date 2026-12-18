@@ -1,7 +1,10 @@
 import { distance } from '../geometry.ts';
 import { randomInt } from '../rng.ts';
+import { areFactionsAtWar, getMajorFactions, isFleetHostileToPlayer } from '../diplomacy/factions.ts';
 import { WORLD_CONSTANTS } from '../types.ts';
 import type {
+  DiplomacyState,
+  FactionId,
   NpcFleetId,
   NpcFleetKind,
   NpcFleetState,
@@ -51,15 +54,6 @@ const NAMED_PIRATES: readonly NamedPirateBlueprint[] = [
   },
 ];
 
-const MERCHANT_NAMES = [
-  '베네치아 상단선',
-  '제노바 교역선',
-  '리스본 원양상선',
-  '아드리아 곡물선',
-  '알렉산드리아 향료선',
-  '마르세유 포도주선',
-];
-
 const MERCHANT_CAPTAINS = ['마르코', '피에트로', '안토니오', '하산', '디에고', '루카'];
 const PIRATE_NAMES = ['바다 까마귀', '해골 돛배', '검은 매', '안개 습격선', '지중해 무법선'];
 const PIRATE_CAPTAINS = ['칼리드', '바르톨로메', '가스파르', '오마르', '비토'];
@@ -78,6 +72,27 @@ function getNodeMap(data: StaticGameData): Map<WaypointId, WaypointNode> {
   return new Map(data.waypoints.nodes.map((n) => [n.id, n]));
 }
 
+const NAVY_CAPTAINS = ['로렌초', '알바로', '장 드 보', '마르코', '페르난도', '시난'];
+const PRIVATEER_CAPTAINS = ['호세', '미셸', '니콜로', '프랑수아', '카림', '토마소'];
+
+function pickMajorFaction(
+  data: StaticGameData,
+  rngState: number,
+  preferredIds?: readonly string[],
+): { readonly factionId: FactionId; readonly shortName: string; readonly rngState: number } {
+  const majors = getMajorFactions(data);
+  const filtered = preferredIds
+    ? majors.filter((m) => preferredIds.includes(m.id))
+    : majors;
+  const pool = filtered.length > 0 ? filtered : majors;
+  if (pool.length === 0) {
+    return { factionId: 'free' as FactionId, shortName: '자유항', rngState };
+  }
+  const roll = randomInt(rngState, 0, pool.length - 1);
+  const picked = pool[roll.value] ?? pool[0]!;
+  return { factionId: picked.id, shortName: picked.shortName, rngState: roll.state };
+}
+
 function spawnSingleFleet(
   kind: NpcFleetKind,
   idNum: number,
@@ -86,6 +101,7 @@ function spawnSingleFleet(
   rngState: number,
   avoidX?: number,
   avoidY?: number,
+  explicitFactionId?: FactionId,
 ): { readonly fleet: NpcFleetState; readonly rngState: number } {
   let rng = rngState;
   const nodes = data.waypoints.nodes;
@@ -120,6 +136,7 @@ function spawnSingleFleet(
       fleet: {
         id,
         kind,
+        factionId: 'pirates' as FactionId,
         name: bp.name,
         captainName: bp.captainName,
         shipId: shipDef.id,
@@ -156,6 +173,7 @@ function spawnSingleFleet(
       fleet: {
         id,
         kind,
+        factionId: 'pirates' as FactionId,
         name: PIRATE_NAMES[nameRoll.value] ?? '해적선',
         captainName: PIRATE_CAPTAINS[capRoll.value] ?? '무법자',
         shipId: shipDef.id,
@@ -177,9 +195,95 @@ function spawnSingleFleet(
     };
   }
 
+  if (kind === 'navy') {
+    const fPick = explicitFactionId
+      ? {
+          factionId: explicitFactionId,
+          shortName: data.factionsById.get(explicitFactionId)?.shortName ?? explicitFactionId,
+          rngState: rng,
+        }
+      : pickMajorFaction(data, rng);
+    rng = fPick.rngState;
+    const capRoll = randomInt(rng, 0, NAVY_CAPTAINS.length - 1);
+    rng = capRoll.state;
+    const shipId = (idNum % 2 === 0 ? 'carrack' : 'brigantine') as ShipId;
+    const shipDef = data.shipsById.get(shipId) ?? data.ships[0]!;
+    return {
+      rngState: rng,
+      fleet: {
+        id,
+        kind: 'navy',
+        factionId: fPick.factionId,
+        name: `${fPick.shortName} 해군`,
+        captainName: NAVY_CAPTAINS[capRoll.value] ?? '함장',
+        shipId: shipDef.id,
+        currentNodeId: startNode.id,
+        targetNodeId: targetNode.id,
+        progress: 0,
+        x: startNode.x,
+        y: startNode.y,
+        headingRad,
+        hull: shipDef.maxHull,
+        maxHull: shipDef.maxHull,
+        crew: Math.min(shipDef.maxCrew, idNum % 2 === 0 ? 28 : 22),
+        cannons: shipDef.baseCannons + 4,
+        speed: Math.round(shipDef.speed * 0.46),
+        ducats: 980,
+        cargo: { salt: 4, timber: 4 },
+        cooldownUntilDay: 0,
+      },
+    };
+  }
+
+  if (kind === 'privateer') {
+    const fPick = explicitFactionId
+      ? {
+          factionId: explicitFactionId,
+          shortName: data.factionsById.get(explicitFactionId)?.shortName ?? explicitFactionId,
+          rngState: rng,
+        }
+      : pickMajorFaction(data, rng, ['spain', 'france']);
+    rng = fPick.rngState;
+    const capRoll = randomInt(rng, 0, PRIVATEER_CAPTAINS.length - 1);
+    rng = capRoll.state;
+    const shipId = 'brigantine' as ShipId;
+    const shipDef = data.shipsById.get(shipId) ?? data.ships[0]!;
+    return {
+      rngState: rng,
+      fleet: {
+        id,
+        kind: 'privateer',
+        factionId: fPick.factionId,
+        name: `${fPick.shortName} 사략선`,
+        captainName: PRIVATEER_CAPTAINS[capRoll.value] ?? '사략 선장',
+        shipId: shipDef.id,
+        currentNodeId: startNode.id,
+        targetNodeId: targetNode.id,
+        progress: 0,
+        x: startNode.x,
+        y: startNode.y,
+        headingRad,
+        hull: shipDef.maxHull,
+        maxHull: shipDef.maxHull,
+        crew: Math.min(shipDef.maxCrew, 20),
+        cannons: shipDef.baseCannons + 2,
+        speed: Math.round(shipDef.speed * 0.45),
+        ducats: 820,
+        cargo: { spices: 4, wine: 5 },
+        cooldownUntilDay: 0,
+      },
+    };
+  }
+
   // Merchant vessel
-  const nameRoll = randomInt(rng, 0, MERCHANT_NAMES.length - 1);
-  rng = nameRoll.state;
+  const fPick = explicitFactionId
+    ? {
+        factionId: explicitFactionId,
+        shortName: data.factionsById.get(explicitFactionId)?.shortName ?? explicitFactionId,
+        rngState: rng,
+      }
+    : pickMajorFaction(data, rng);
+  rng = fPick.rngState;
   const capRoll = randomInt(rng, 0, MERCHANT_CAPTAINS.length - 1);
   rng = capRoll.state;
   const useCog = idNum % 3 !== 0;
@@ -195,7 +299,8 @@ function spawnSingleFleet(
     fleet: {
       id,
       kind: 'merchant',
-      name: MERCHANT_NAMES[nameRoll.value] ?? '지중해 상선',
+      factionId: fPick.factionId,
+      name: `${fPick.shortName} 상선`,
       captainName: MERCHANT_CAPTAINS[capRoll.value] ?? '상인 선장',
       shipId: shipDef.id,
       currentNodeId: startNode.id,
@@ -229,6 +334,7 @@ export function createInitialNpcFleets(
 
   const counts: readonly { readonly kind: NpcFleetKind; readonly count: number }[] = [
     { kind: 'merchant', count: WORLD_CONSTANTS.NPC_TARGET_MERCHANTS },
+    { kind: 'navy', count: WORLD_CONSTANTS.NPC_TARGET_NAVY },
     { kind: 'pirate', count: WORLD_CONSTANTS.NPC_TARGET_PIRATES },
     { kind: 'named_pirate', count: WORLD_CONSTANTS.NPC_TARGET_NAMED_PIRATES },
   ];
@@ -239,6 +345,16 @@ export function createInitialNpcFleets(
       rng = res.rngState;
       fleets.push(res.fleet);
     }
+  }
+
+  // Seed 2 initial privateers for the active Spain-France rivalry so Day 1 feels alive.
+  if (data.factionsById.has('spain' as FactionId) && data.factionsById.has('france' as FactionId)) {
+    const spainPriv = spawnSingleFleet('privateer', nextId++, data, adj, rng, avoidX, avoidY, 'spain' as FactionId);
+    rng = spainPriv.rngState;
+    fleets.push(spainPriv.fleet);
+    const francePriv = spawnSingleFleet('privateer', nextId++, data, adj, rng, avoidX, avoidY, 'france' as FactionId);
+    rng = francePriv.rngState;
+    fleets.push(francePriv.fleet);
   }
 
   return { npcFleets: fleets, nextNpcFleetId: nextId, rngState: rng };
@@ -316,6 +432,7 @@ export function respawnNpcFleetsIfNeeded(
   playerY: number,
 ): { readonly npcFleets: readonly NpcFleetState[]; readonly nextNpcFleetId: number; readonly rngState: number } {
   const merchants = fleets.filter((f) => f.kind === 'merchant').length;
+  const navies = fleets.filter((f) => f.kind === 'navy').length;
   const pirates = fleets.filter((f) => f.kind === 'pirate').length;
   const named = fleets.filter((f) => f.kind === 'named_pirate').length;
 
@@ -334,6 +451,9 @@ export function respawnNpcFleetsIfNeeded(
 
   if (merchants < WORLD_CONSTANTS.NPC_TARGET_MERCHANTS) {
     tryAdd('merchant', WORLD_CONSTANTS.NPC_TARGET_MERCHANTS - merchants);
+  }
+  if (navies < WORLD_CONSTANTS.NPC_TARGET_NAVY) {
+    tryAdd('navy', WORLD_CONSTANTS.NPC_TARGET_NAVY - navies);
   }
   if (pirates < WORLD_CONSTANTS.NPC_TARGET_PIRATES) {
     tryAdd('pirate', WORLD_CONSTANTS.NPC_TARGET_PIRATES - pirates);
@@ -355,8 +475,8 @@ export function getVisibleNpcFleets(
 }
 
 /**
- * Detects an active hostile pirate encounter within trigger radius.
- * Merchants do not ambush the player automatically (player clicks them to attack).
+ * Detects an active hostile encounter within trigger radius using faction IFF rules.
+ * Merchants do not ambush; navy/privateers ambush only when hostile or provoked by flags.
  */
 export function findHostileEncounter(
   fleets: readonly NpcFleetState[],
@@ -364,12 +484,36 @@ export function findHostileEncounter(
   playerY: number,
   currentDay: number,
   radius: number = WORLD_CONSTANTS.NPC_ENCOUNTER_RADIUS,
+  diplomacy?: DiplomacyState,
 ): NpcFleetState | null {
   for (const f of fleets) {
     if (f.kind === 'merchant') continue;
     if (currentDay < f.cooldownUntilDay) continue;
+    const isHostile = diplomacy
+      ? isFleetHostileToPlayer(f, diplomacy)
+      : f.kind === 'pirate' || f.kind === 'named_pirate';
+    if (!isHostile) continue;
     if (distance(playerX, playerY, f.x, f.y) <= radius) {
       return f;
+    }
+  }
+  return null;
+}
+
+/**
+ * Selects a legal NPC merchant target for a privateer (only warring nations).
+ * Returns null when the privateer's patron has no active wars against the target pool.
+ */
+export function findLegalPrivateerTarget(
+  privateer: NpcFleetState,
+  fleets: readonly NpcFleetState[],
+  diplomacy: DiplomacyState,
+): NpcFleetState | null {
+  if (privateer.kind !== 'privateer') return null;
+  for (const candidate of fleets) {
+    if (candidate.id === privateer.id || candidate.kind !== 'merchant') continue;
+    if (areFactionsAtWar(diplomacy, privateer.factionId, candidate.factionId)) {
+      return candidate;
     }
   }
   return null;
