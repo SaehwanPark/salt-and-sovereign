@@ -88,6 +88,21 @@ export interface PlaytestSessionOptions {
   readonly seed?: number;
 }
 
+const ERROR_LABELS: Readonly<Record<string, string>> = {
+  NOT_DOCKED: '항구에 정박 중일 때만 가능합니다.',
+  INSUFFICIENT_STOCK: '항구 재고가 부족합니다.',
+  INSUFFICIENT_FUNDS: '보유 두카트가 부족합니다.',
+  CARGO_FULL: '화물칸이 가득 찼습니다.',
+  INSUFFICIENT_CARGO: '보유 화물이 부족합니다.',
+  CARGO_TOO_HEAVY: '적재된 화물이 새 선박의 용량을 초과합니다.',
+  SHIP_NOT_AVAILABLE: '이 항구 조선소에서 건조할 수 없는 선박입니다.',
+  SAME_SHIP: '이미 운항 중인 선박입니다.',
+  CREW_OUT_OF_RANGE: '선박의 허용 선원 인원을 벗어납니다.',
+  NO_SUPPLIES: '식량과 식수가 부족해 출항할 수 없습니다.',
+  ALREADY_FULL_HULL: '이미 선체가 완벽한 상태입니다.',
+  INVALID_QUANTITY: '유효하지 않은 수량입니다.',
+};
+
 const WAYPOINT_ARRIVAL_RADIUS = 16;
 const STEP_DT_SECONDS = 0.1;
 const MAX_HISTORY_SAMPLES = 120;
@@ -313,8 +328,8 @@ export class PlaytestSession {
       const usedCargo = getUsedCargo(s.ship.cargo, this.data);
       const tradeInValue = shipDef ? getShipTradeInValue(shipDef, s.ship.hull) : 0;
       const offers: ShipyardOfferView[] = this.data.ships.map((offer) => {
-        const netCost = Math.max(0, offer.price - tradeInValue);
         const isCurrent = offer.id === s.ship.shipId;
+        const netCost = isCurrent ? 0 : Math.max(0, offer.price - tradeInValue);
         const availableHere = dockedPort.availableShips.includes(offer.id);
         return {
           shipId: offer.id,
@@ -331,7 +346,7 @@ export class PlaytestSession {
           maxCrew: offer.maxCrew,
           availableHere,
           isCurrent,
-          affordable: s.ducats >= netCost,
+          affordable: !isCurrent && s.ducats >= netCost,
           cargoFits: usedCargo <= offer.maxCargo,
         };
       });
@@ -540,7 +555,7 @@ export class PlaytestSession {
     }
     const res = buyGood(this.state, this.data, goodId, qty);
     if (!res.ok) {
-      return this.fail('trade_buy', res.error, `매입 실패: ${res.error}`);
+      return this.fail('trade_buy', res.error, ERROR_LABELS[res.error] ?? `매입 실패: ${res.error}`);
     }
     this.state = res.value.state;
     this.telemetry.actionCount++;
@@ -564,7 +579,7 @@ export class PlaytestSession {
     }
     const res = sellGood(this.state, this.data, goodId, qty);
     if (!res.ok) {
-      return this.fail('trade_sell', res.error, `매각 실패: ${res.error}`);
+      return this.fail('trade_sell', res.error, ERROR_LABELS[res.error] ?? `매각 실패: ${res.error}`);
     }
     this.state = res.value.state;
     this.telemetry.actionCount++;
@@ -593,7 +608,7 @@ export class PlaytestSession {
     if (kind === 'repair') {
       const res = repairShip(this.state, this.data, options.hullPoints);
       if (!res.ok) {
-        return this.fail('shipyard_repair', res.error, `선체 수리 실패: ${res.error}`);
+        return this.fail('shipyard_repair', res.error, ERROR_LABELS[res.error] ?? `선체 수리 실패: ${res.error}`);
       }
       this.state = res.value.state;
       this.telemetry.actionCount++;
@@ -613,7 +628,7 @@ export class PlaytestSession {
     }
     const res = buyShip(this.state, this.data, options.shipId);
     if (!res.ok) {
-      return this.fail('shipyard_buy_ship', res.error, `선박 구매 실패: ${res.error}`);
+      return this.fail('shipyard_buy_ship', res.error, ERROR_LABELS[res.error] ?? `선박 구매 실패: ${res.error}`);
     }
     this.state = res.value.state;
     this.telemetry.actionCount++;
@@ -644,7 +659,7 @@ export class PlaytestSession {
       const supplyKind = kind === 'buy_food' ? 'food' : 'water';
       const res = buySupplies(this.state, supplyKind, amount);
       if (!res.ok) {
-        return this.fail(`supplies_${kind}`, res.error, `보급 실패: ${res.error}`);
+        return this.fail(`supplies_${kind}`, res.error, ERROR_LABELS[res.error] ?? `보급 실패: ${res.error}`);
       }
       this.state = res.value.state;
       this.telemetry.actionCount++;
@@ -661,7 +676,7 @@ export class PlaytestSession {
     if (kind === 'adjust_crew') {
       const res = adjustCrew(this.state, this.data, amount);
       if (!res.ok) {
-        return this.fail('supplies_crew', res.error, `선원 조정 실패: ${res.error}`);
+        return this.fail('supplies_crew', res.error, ERROR_LABELS[res.error] ?? `선원 조정 실패: ${res.error}`);
       }
       this.state = res.value.state;
       this.telemetry.actionCount++;
@@ -705,24 +720,11 @@ export class PlaytestSession {
       return this.fail('sail_to_port', 'UNKNOWN_PORT', `알 수 없는 항구 ID: ${portId}`);
     }
 
-    if (this.state.status.kind === 'docked') {
-      if (this.state.status.portId === portId) {
-        return this.fail('sail_to_port', 'ALREADY_DOCKED_HERE', `이미 ${port.name}에 정박 중입니다.`);
-      }
-      const sailRes = setSail(this.state, this.data);
-      if (!sailRes.ok) {
-        return this.fail(
-          'sail_to_port',
-          sailRes.error,
-          sailRes.error === 'NO_SUPPLIES'
-            ? '식량·식수가 부족해 출항할 수 없습니다.'
-            : `출항 실패: ${sailRes.error}`,
-        );
-      }
-      this.state = sailRes.value;
-      this.telemetry.voyagesStarted++;
+    if (this.state.status.kind === 'docked' && this.state.status.portId === portId) {
+      return this.fail('sail_to_port', 'ALREADY_DOCKED_HERE', `이미 ${port.name}에 정박 중입니다.`);
     }
 
+    // Validate sea route before departing so failed route plans never mutate docked state.
     const routeRes = planSeaRoute(
       this.state.ship.x,
       this.state.ship.y,
@@ -733,6 +735,19 @@ export class PlaytestSession {
     );
     if (!routeRes.ok) {
       return this.fail('sail_to_port', routeRes.error, `해상 항로를 찾지 못했습니다: ${routeRes.error}`);
+    }
+
+    if (this.state.status.kind === 'docked') {
+      const sailRes = setSail(this.state, this.data);
+      if (!sailRes.ok) {
+        return this.fail(
+          'sail_to_port',
+          sailRes.error,
+          ERROR_LABELS[sailRes.error] ?? `출항 실패: ${sailRes.error}`,
+        );
+      }
+      this.state = sailRes.value;
+      this.telemetry.voyagesStarted++;
     }
 
     this.activeRoute = {
@@ -782,20 +797,25 @@ export class PlaytestSession {
     y: number,
     options: { readonly autoAdvance?: boolean; readonly maxDays?: number } = {},
   ): PlaytestActionOutcome {
-    if (this.state.status.kind === 'docked') {
-      const sailRes = setSail(this.state, this.data);
-      if (!sailRes.ok) {
-        return this.fail('sail_to_point', sailRes.error, `출항 실패: ${sailRes.error}`);
-      }
-      this.state = sailRes.value;
-      this.telemetry.voyagesStarted++;
-    }
-
+    // Validate destination before departing so LAND_BLOCKED preserves docked state.
     const routeRes = planSeaRoute(this.state.ship.x, this.state.ship.y, x, y, this.data, {
       snapFromLand: true,
     });
     if (!routeRes.ok) {
       return this.fail('sail_to_point', routeRes.error, '육지 또는 도달 불가 지점입니다.');
+    }
+
+    if (this.state.status.kind === 'docked') {
+      const sailRes = setSail(this.state, this.data);
+      if (!sailRes.ok) {
+        return this.fail(
+          'sail_to_point',
+          sailRes.error,
+          ERROR_LABELS[sailRes.error] ?? `출항 실패: ${sailRes.error}`,
+        );
+      }
+      this.state = sailRes.value;
+      this.telemetry.voyagesStarted++;
     }
 
     this.activeRoute = {

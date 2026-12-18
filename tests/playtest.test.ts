@@ -90,6 +90,18 @@ describe('PlaytestSession', () => {
     expect(report.sentimentSummary).toEqual({ positive: 1, neutral: 1, negative: 1 });
     expect(report.notesByCategory['ux']).toHaveLength(1);
   });
+
+  it('preserves docked state on LAND_BLOCKED and marks current ship as non-purchasable', () => {
+    const session = new PlaytestSession({ startingPortId: 'lisbon' as PortId, seed: 11 });
+    const currentOffer = session.observe().shipyard?.offers.find((o) => o.isCurrent);
+    expect(currentOffer?.netCost).toBe(0);
+    expect(currentOffer?.affordable).toBe(false);
+
+    const inland = session.sailToPoint(250, 350);
+    expect(inland.ok).toBe(false);
+    expect(inland.error).toBe('LAND_BLOCKED');
+    expect(inland.observation.status.kind).toBe('docked');
+  });
 });
 
 describe('parsePlaytestUrlConfig', () => {
