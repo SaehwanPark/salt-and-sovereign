@@ -2,6 +2,31 @@
 
 소금과 소버린(Salt and Sovereign)의 변경 이력이다. 버전 규칙(`a.b.c`)은 [docs/engineering/workflow-and-versioning.md](docs/engineering/workflow-and-versioning.md)를 따른다.
 
+## [0.4.0] — 2026-12-18
+
+### Added
+- **Phase 2: 동적 경제 (4계절 · 자연재해/호재 이벤트 · 주점 소문 · 시세 상세 차트)**:
+  - `src/core/economy/season.ts` & `events.ts`: 4계절(`봄/여름/가을/겨울`, 30일 주기) 생산/수요 계수와 가뭄·해상 태풍·역병 유행·대풍년·대교역 축제 이벤트를 결정론적으로 생성·만료하고 `P_base × M_stock × M_season × M_event` 수식과 클램프 불변식 적용.
+  - `src/ui/modals/PriceChartModal.tsx`: 교역소 스파크라인 클릭 시 매입·매각·기준가 추이 그래프와 재고/계절/이벤트 계수 분해 표시.
+  - `src/ui/hud/VoyageHud.tsx`: 상단 계절 배지 및 하단 활성 월드 이벤트 뉴스 티커 추가.
+- **항해사 고용 및 선실 개조 (`src/data/officers.json`, `src/core/fleet/officers.ts`, `cabins.ts`)**:
+  - 실존 역사 인물(바스코 다 가마, 프랜시스 드레이크, 이븐 바투타, 정화) 및 가상 인물 4인 등 총 8인의 항해사 데이터 추가, 통일된 세피아 SVG 초상화 메달리온 프레임 적용.
+  - 최대 3인 승선 패시브 보너스(항속·풍향·보급 절감·교역 할인/할증·포격·백병전·도주) 연동(동일 항구 즉시 차익 방지 불변식 유지).
+  - `src/ui/port/TavernTab.tsx`: 주점 탭 신설(1~5 단축키 재배치) — 소문 게시판(바로 출항/표시), 승선 현황, 구직 항해사 고용/해임.
+  - `src/ui/port/ShipyardTab.tsx`: 총 슬롯 불변식을 지키는 선실 개조(화물칸 ↔ 포갑판 ↔ 선원실) UI 및 화물/선원 초과 검증 추가.
+- **필드 NPC 함대 & 턴제 전술 해전 (`src/core/world/npcFleets.ts`, `src/core/combat/navalBattle.ts`)**:
+  - 해상 경유지 그래프 기반 상선·해적·네임드 해적 두목(바르바로사, 드라구트, 무라트 레이스) 추상 이동, 시야 반경 내 실체화, 미니맵 접촉 표시, 자동 리스폰 및 조우 쿨다운.
+  - 순수 9×7 사각 그리드 턴제 해전 상태 머신(`player_turn | victory_sunk | victory_captured | fled | defeated`): 순풍 보너스 이동/명중, 좌·우현 일제사격 아크, 접현 백병전, 방어·응급수리, 도주 확률, 적 전술 AI, 격침 전리품 인양 및 나포 선박 **기함 편입 vs 즉시 경매 매각** 선택, 패배 시 인근 항구 안전 예인(Soft-lock 방지).
+  - `src/game/mapTexture.ts` / `WorldMapScene.ts`: NPC 스프라이트 3종 절차적 텍스처 및 클릭/근접 조우 연동.
+  - `src/ui/modals/EncounterModal.tsx`, `BattleModal.tsx`, `src/audio/soundEngine.ts`(`cannon`, `clash`, `fanfare` SFX) 추가.
+- **세이브 스키마 v2 (`src/core/save/schema.ts`)**:
+  - `SCHEMA_VERSION`을 `2`로 올리고 기존 `schemaVersion: 1` 세이브를 무손실 변환하는 마이그레이션(`cabins`, `worldEvents`, `rumors`, `hiredOfficerIds`, `tavernOffersByPort`, `npcFleets`, 전투 통계 기본값) 추가.
+
+### Verified
+- `npm run typecheck`, `npm run lint` (0 errors, 0 warnings), `npm run test` (**48/48**, 신규 Phase 2 경제/항해사/선실/NPC/해전 계약 테스트 12건 + 90/90 항구 쌍 실항해 계약 포함), `npm run build`, `npm run mcp:build` 통과.
+- 헤드리스 Chromium E2E(`?playtest=1`) 및 MCP stdio 스모크 통과: 콘솔·런타임 에러 0건, 계절 배지(`봄`), 시세 상세 차트 모달, 선실 개조 적용, 주점 소문, 항해사 고용, 출항 및 NPC 함대 11척 확인.
+- PR #6(`feat/phase2-dynamic-economy-and-officers`), PR #7(`feat/phase2-npc-fleets-and-combat`) 병합 완료.
+
 ## [0.3.0] — 2026-12-18
 
 ### Added
