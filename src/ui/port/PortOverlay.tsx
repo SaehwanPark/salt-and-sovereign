@@ -22,6 +22,8 @@ interface PortOverlayProps {
   readonly onAdjustCrew: (delta: number) => void;
   readonly onRest: () => void;
   readonly onHighlightPort: (portId: PortId) => void;
+  readonly onSailToPort: (portId: PortId) => void;
+  readonly onPeekMap: () => void;
   readonly onSetSail: () => void;
 }
 
@@ -46,6 +48,8 @@ export function PortOverlay({
   onAdjustCrew,
   onRest,
   onHighlightPort,
+  onSailToPort,
+  onPeekMap,
   onSetSail,
 }: PortOverlayProps) {
   const port = data.portsById.get(portId);
@@ -96,14 +100,24 @@ export function PortOverlay({
             </div>
           </div>
 
-          <button
-            type="button"
-            onClick={onSetSail}
-            className="brass-btn px-4 py-2 rounded-lg text-xs font-bold cursor-pointer inline-flex items-center gap-1.5"
-          >
-            <ShipIcon className="w-4 h-4" />
-            출항하기
-          </button>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={onPeekMap}
+              className="navy-btn px-3 py-2 rounded-lg text-xs font-bold cursor-pointer"
+              title="정박 상태를 유지한 채 지중해 해도를 둘러봅니다"
+            >
+              지도 보기
+            </button>
+            <button
+              type="button"
+              onClick={onSetSail}
+              className="brass-btn px-4 py-2 rounded-lg text-xs font-bold cursor-pointer inline-flex items-center gap-1.5"
+            >
+              <ShipIcon className="w-4 h-4" />
+              출항하기
+            </button>
+          </div>
         </div>
 
         {/* Navigation tabs */}
@@ -164,6 +178,7 @@ export function PortOverlay({
               data={data}
               portId={portId}
               onHighlightPort={onHighlightPort}
+              onSailToPort={onSailToPort}
             />
           )}
         </div>

@@ -1,7 +1,7 @@
 # AGENTS.md — 소금과 소버린 (Salt and Sovereign)
 
 브라우저 기반 2D 탑다운 샌드박스 항해 게임 (기획: [docs/project-proposal-20261218.md](docs/project-proposal-20261218.md), 구 가제: *Age of Free Sails*).
-현재 저장소는 **Phase 1 MVP(지중해 코어 루프, v0.1.0)**가 구현·검증된 상태다.
+현재 저장소는 **Phase 1 MVP(지중해 코어 루프, v0.2.0)**가 구현·검증된 상태다.
 
 ## What (구조와 경계)
 

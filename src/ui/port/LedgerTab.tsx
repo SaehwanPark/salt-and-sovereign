@@ -1,15 +1,16 @@
 import { findBestLedgerRoutes } from '../../core/index.ts';
 import type { GameState, PortId, StaticGameData } from '../../core/index.ts';
-import { CompassIcon, GoodGlyph } from '../components/Icons.tsx';
+import { CompassIcon, GoodGlyph, ShipIcon } from '../components/Icons.tsx';
 
 interface LedgerTabProps {
   readonly state: GameState;
   readonly data: StaticGameData;
   readonly portId: PortId;
   readonly onHighlightPort: (portId: PortId) => void;
+  readonly onSailToPort: (portId: PortId) => void;
 }
 
-export function LedgerTab({ state, data, portId, onHighlightPort }: LedgerTabProps) {
+export function LedgerTab({ state, data, portId, onHighlightPort, onSailToPort }: LedgerTabProps) {
   const routes = findBestLedgerRoutes(state, data, portId, 8);
   const visitedCount = state.stats.portsVisited.length;
   const totalPorts = data.ports.length;
@@ -101,14 +102,25 @@ export function LedgerTab({ state, data, portId, onHighlightPort }: LedgerTabPro
                         {rt.lastSeenDay}일차
                       </td>
                       <td className="py-2 pl-2 text-right">
-                        <button
-                          type="button"
-                          onClick={() => onHighlightPort(rt.targetPortId)}
-                          className="navy-btn px-2 py-1 rounded text-[11px] font-bold cursor-pointer inline-flex items-center gap-1"
-                        >
-                          <CompassIcon className="w-3 h-3" />
-                          항로 표시
-                        </button>
+                        <div className="inline-flex items-center gap-1">
+                          <button
+                            type="button"
+                            onClick={() => onSailToPort(rt.targetPortId)}
+                            className="brass-btn px-2 py-1 rounded text-[11px] font-bold cursor-pointer inline-flex items-center gap-1"
+                            title="출항하여 이 항구로 자동 항해합니다"
+                          >
+                            <ShipIcon className="w-3 h-3" />
+                            출항
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => onHighlightPort(rt.targetPortId)}
+                            className="navy-btn px-2 py-1 rounded text-[11px] font-bold cursor-pointer inline-flex items-center gap-1"
+                            title="지도에 강조 표시"
+                          >
+                            <CompassIcon className="w-3 h-3" />
+                          </button>
+                        </div>
                       </td>
                     </tr>
                   );
@@ -158,13 +170,24 @@ export function LedgerTab({ state, data, portId, onHighlightPort }: LedgerTabPro
                     ))}
                   </div>
                 )}
-                <button
-                  type="button"
-                  onClick={() => onHighlightPort(port.id)}
-                  className="text-[10px] font-bold text-[#1b3a54] hover:underline mt-1.5 cursor-pointer"
-                >
-                  지도에서 표시 →
-                </button>
+                <div className="flex items-center gap-2 mt-1.5">
+                  {port.id !== portId && (
+                    <button
+                      type="button"
+                      onClick={() => onSailToPort(port.id)}
+                      className="text-[10px] font-bold text-[#8a5d14] hover:underline cursor-pointer"
+                    >
+                      출항 항해 →
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => onHighlightPort(port.id)}
+                    className="text-[10px] font-bold text-[#1b3a54] hover:underline cursor-pointer"
+                  >
+                    표시
+                  </button>
+                </div>
               </div>
             );
           })}

@@ -15,6 +15,7 @@ import {
 import type { GameState, GoodId, PortId, ShipId } from './core/index.ts';
 import { soundEngine } from './audio/soundEngine.ts';
 import { WorldMapScene } from './game/WorldMapScene.ts';
+import type { ActiveRouteSnapshot } from './game/WorldMapScene.ts';
 import {
   getMostRecentSlotId,
   hasAnyValidSave,
@@ -60,6 +61,8 @@ export function App() {
   const [showSaveModal, setShowSaveModal] = useState(false);
   const [showHelpModal, setShowHelpModal] = useState(false);
   const [highlightedPortId, setHighlightedPortId] = useState<PortId | null>(null);
+  const [activeRoute, setActiveRoute] = useState<ActiveRouteSnapshot | null>(null);
+  const [cameraFollowing, setCameraFollowing] = useState(true);
   const [toast, setToast] = useState<ToastState | null>(null);
 
   const canvasHostRef = useRef<HTMLDivElement>(null);
@@ -110,6 +113,14 @@ export function App() {
         );
       },
       onToast: showToast,
+      onRouteChange: (route) => {
+        setActiveRoute(route);
+        if (route && route.targetPortId === null) {
+          setHighlightedPortId(null);
+          sceneRef.current?.setHighlightedPort(null);
+        }
+      },
+      onCameraFollowChange: (following) => setCameraFollowing(following),
     });
     sceneRef.current = scene;
 
@@ -314,8 +325,45 @@ export function App() {
     setHighlightedPortId(portId);
     sceneRef.current?.setHighlightedPort(portId);
     sceneRef.current?.sailTowardPort(portId);
-    const port = data.portsById.get(portId);
-    showToast(`${port?.name ?? portId}(으)로 침로를 설정했습니다.`, 'info');
+  };
+
+  const handlePlotSeaPoint = (worldX: number, worldY: number) => {
+    sceneRef.current?.sailToPoint(worldX, worldY);
+  };
+
+  const handleClearRoute = () => {
+    sceneRef.current?.clearRoute();
+    showToast('항로를 취소했습니다.', 'info');
+  };
+
+  const handleFocusShip = () => {
+    sceneRef.current?.focusShip();
+  };
+
+  const handleAdjustZoom = (delta: number) => {
+    sceneRef.current?.adjustZoom(delta);
+  };
+
+  const handleSailToPortFromLedger = (targetPortId: PortId) => {
+    if (gameState.status.kind === 'docked' && gameState.status.portId === targetPortId) {
+      handleHighlightPort(targetPortId);
+      return;
+    }
+    const res = setSail(gameState, data);
+    if (!res.ok) {
+      showToast(ERROR_MESSAGES[res.error] ?? res.error, 'warning');
+      if (res.error === 'NO_SUPPLIES') setActiveTab('supplies');
+      return;
+    }
+    soundEngine.play('sail');
+    commitState(res.value);
+    setPortModalOpen(false);
+    setHighlightedPortId(targetPortId);
+    sceneRef.current?.setHighlightedPort(targetPortId);
+    sceneRef.current?.setSpeedScale(speedScale === 0 ? 1 : speedScale);
+    if (speedScale === 0) setSpeedScale(1);
+    sceneRef.current?.focusShip();
+    sceneRef.current?.sailTowardPort(targetPortId);
   };
 
   const handleSpeedChange = (scale: 0 | 1 | 2) => {
@@ -361,12 +409,18 @@ export function App() {
           speedScale={speedScale}
           muted={muted}
           highlightedPortId={highlightedPortId}
+          activeRoute={activeRoute}
+          cameraFollowing={cameraFollowing}
           onSpeedChange={handleSpeedChange}
           onToggleMute={handleToggleMute}
           onOpenSaveModal={() => setShowSaveModal(true)}
           onOpenHelp={() => setShowHelpModal(true)}
           onDockNearest={() => sceneRef.current?.tryDockNearest()}
           onPlotPort={handlePlotPort}
+          onPlotSeaPoint={handlePlotSeaPoint}
+          onClearRoute={handleClearRoute}
+          onFocusShip={handleFocusShip}
+          onAdjustZoom={handleAdjustZoom}
           onReopenPort={() => setPortModalOpen(true)}
         />
       )}
@@ -387,6 +441,8 @@ export function App() {
           onAdjustCrew={handleAdjustCrew}
           onRest={handleRest}
           onHighlightPort={handleHighlightPort}
+          onSailToPort={handleSailToPortFromLedger}
+          onPeekMap={() => setPortModalOpen(false)}
           onSetSail={handleSetSail}
         />
       )}

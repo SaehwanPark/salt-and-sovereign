@@ -1,3 +1,4 @@
+import type { MouseEvent } from 'react';
 import {
   computeWindEfficiency,
   getDaysOfSupplies,
@@ -5,9 +6,11 @@ import {
   getWindCompassLabel,
 } from '../../core/index.ts';
 import type { GameState, PortId, StaticGameData } from '../../core/index.ts';
+import type { ActiveRouteSnapshot } from '../../game/WorldMapScene.ts';
 import {
   AnchorIcon,
   CoinIcon,
+  CompassIcon,
   CrateIcon,
   DropIcon,
   HelpIcon,
@@ -23,12 +26,18 @@ interface VoyageHudProps {
   readonly speedScale: 0 | 1 | 2;
   readonly muted: boolean;
   readonly highlightedPortId: PortId | null;
+  readonly activeRoute: ActiveRouteSnapshot | null;
+  readonly cameraFollowing: boolean;
   readonly onSpeedChange: (scale: 0 | 1 | 2) => void;
   readonly onToggleMute: () => void;
   readonly onOpenSaveModal: () => void;
   readonly onOpenHelp: () => void;
   readonly onDockNearest: () => void;
   readonly onPlotPort: (portId: PortId) => void;
+  readonly onPlotSeaPoint: (worldX: number, worldY: number) => void;
+  readonly onClearRoute: () => void;
+  readonly onFocusShip: () => void;
+  readonly onAdjustZoom: (delta: number) => void;
   readonly onReopenPort: () => void;
 }
 
@@ -38,12 +47,18 @@ export function VoyageHud({
   speedScale,
   muted,
   highlightedPortId,
+  activeRoute,
+  cameraFollowing,
   onSpeedChange,
   onToggleMute,
   onOpenSaveModal,
   onOpenHelp,
   onDockNearest,
   onPlotPort,
+  onPlotSeaPoint,
+  onClearRoute,
+  onFocusShip,
+  onAdjustZoom,
   onReopenPort,
 }: VoyageHudProps) {
   const shipDef = data.shipsById.get(state.ship.shipId);
@@ -62,6 +77,27 @@ export function VoyageHud({
   const latestLog = state.recentLog[0];
   const worldW = data.geometry.worldWidth;
   const worldH = data.geometry.worldHeight;
+
+  const handleMinimapClick = (e: MouseEvent<SVGSVGElement>) => {
+    if (state.status.kind !== 'sailing') return;
+    const rect = e.currentTarget.getBoundingClientRect();
+    if (rect.width <= 0 || rect.height <= 0) return;
+    const worldX = ((e.clientX - rect.left) / rect.width) * worldW;
+    const worldY = ((e.clientY - rect.top) / rect.height) * worldH;
+    onPlotSeaPoint(worldX, worldY);
+  };
+
+  const routePolyline =
+    activeRoute && activeRoute.points.length > 0
+      ? [
+          `${state.ship.x},${state.ship.y}`,
+          ...activeRoute.points.map((pt) => `${pt.x},${pt.y}`),
+        ].join(' ')
+      : null;
+  const routeDest =
+    activeRoute && activeRoute.points.length > 0
+      ? activeRoute.points[activeRoute.points.length - 1]
+      : null;
 
   return (
     <>
@@ -164,6 +200,29 @@ export function VoyageHud({
         </div>
       </header>
 
+      {/* Active auto-navigation route pill */}
+      {state.status.kind === 'sailing' && activeRoute && (
+        <div className="fixed top-16 left-1/2 -translate-x-1/2 z-20 pointer-events-auto">
+          <div className="nautical-hud rounded-full px-3.5 py-1.5 flex items-center gap-2.5 text-xs shadow-lg">
+            <CompassIcon className="w-3.5 h-3.5 text-[#e9c46a] shrink-0" />
+            <span className="font-bold text-[#f7ecd3] whitespace-nowrap">
+              {activeRoute.targetPortName ? `${activeRoute.targetPortName} 자동 항해` : '지정 해역 이동'}
+            </span>
+            <span className="text-[11px] text-[#9bc6db] tabular-nums whitespace-nowrap">
+              {Math.max(1, Math.round(activeRoute.remainingDistance * 0.6))}해리
+            </span>
+            <button
+              type="button"
+              onClick={onClearRoute}
+              className="ml-0.5 px-2 py-0.5 rounded-full bg-[#3d1f1f]/90 hover:bg-[#5c2a2a] text-[#ffcac4] border border-[#e06c64]/50 text-[10px] font-bold cursor-pointer"
+              title="항로 취소"
+            >
+              취소 ×
+            </button>
+          </div>
+        </div>
+      )}
+
       {/* Center-bottom dock prompt when sailing within a harbor's docking radius */}
       {canDockPort && (
         <div className="fixed bottom-16 left-1/2 -translate-x-1/2 z-30">
@@ -173,7 +232,7 @@ export function VoyageHud({
             className="brass-btn px-5 py-2.5 rounded-full text-sm font-bold cursor-pointer inline-flex items-center gap-2 shadow-xl animate-pulse"
           >
             <AnchorIcon className="w-4 h-4" />
-            {canDockPort.name} 입항하기 <span className="text-[11px] opacity-75">[Space]</span>
+            {canDockPort.name} 입항하기 <span className="text-[11px] opacity-75">[클릭]</span>
           </button>
         </div>
       )}
@@ -222,51 +281,118 @@ export function VoyageHud({
         </div>
       )}
 
-      {/* Bottom-right interactive Mediterranean minimap */}
+      {/* Bottom-right interactive Mediterranean minimap + mouse zoom/camera buttons */}
       {state.status.kind === 'sailing' && (
-        <div className="fixed bottom-11 right-2.5 z-20 nautical-hud rounded-lg p-1.5 hidden sm:block pointer-events-auto">
-          <div className="relative w-44 h-[88px] rounded overflow-hidden bg-[#0e2d45] border border-[#c89f52]/35">
-            <svg viewBox={`0 0 ${worldW} ${worldH}`} className="w-full h-full block">
-              {data.geometry.landPolygons.map((poly) => (
-                <polygon
-                  key={poly.name}
-                  points={poly.points.map(([x, y]) => `${x},${y}`).join(' ')}
-                  fill="#b59e72"
-                  stroke="#5c4628"
-                  strokeWidth="8"
+        <div className="fixed bottom-11 right-2.5 z-20 flex flex-col items-end gap-1.5 pointer-events-auto">
+          <div className="nautical-hud rounded-lg p-1 flex items-center gap-1">
+            <button
+              type="button"
+              onClick={onFocusShip}
+              className={`px-2 py-1 rounded text-[10px] font-bold cursor-pointer inline-flex items-center gap-1 transition ${
+                cameraFollowing
+                  ? 'bg-[#1a344c]/90 text-[#c7d6e0] hover:bg-[#234766]'
+                  : 'bg-[#e9c46a] text-[#1c1308] shadow'
+              }`}
+              title="카메라를 내 선박으로 이동 및 추적"
+            >
+              <CompassIcon className="w-3 h-3" />
+              내 배로
+            </button>
+            <button
+              type="button"
+              onClick={() => onAdjustZoom(0.18)}
+              className="navy-btn w-6 h-6 rounded text-xs font-bold cursor-pointer leading-none"
+              title="해도 확대 (+)"
+              aria-label="확대"
+            >
+              +
+            </button>
+            <button
+              type="button"
+              onClick={() => onAdjustZoom(-0.18)}
+              className="navy-btn w-6 h-6 rounded text-xs font-bold cursor-pointer leading-none"
+              title="해도 축소 (-)"
+              aria-label="축소"
+            >
+              −
+            </button>
+          </div>
+
+          <div className="nautical-hud rounded-lg p-1.5 hidden sm:block">
+            <div className="relative w-52 h-[104px] rounded overflow-hidden bg-[#0e2d45] border border-[#c89f52]/35">
+              <svg
+                viewBox={`0 0 ${worldW} ${worldH}`}
+                className="w-full h-full block cursor-crosshair"
+                onClick={handleMinimapClick}
+              >
+                <title>클릭하여 바다 지점 또는 항구로 자동 항해</title>
+                {data.geometry.landPolygons.map((poly) => (
+                  <polygon
+                    key={poly.name}
+                    points={poly.points.map(([x, y]) => `${x},${y}`).join(' ')}
+                    fill="#b59e72"
+                    stroke="#5c4628"
+                    strokeWidth="8"
+                  />
+                ))}
+                {routePolyline && (
+                  <polyline
+                    points={routePolyline}
+                    fill="none"
+                    stroke="#ffd166"
+                    strokeWidth="18"
+                    strokeDasharray="36 22"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    opacity="0.9"
+                  />
+                )}
+                {routeDest && !activeRoute?.targetPortId && (
+                  <circle
+                    cx={routeDest.x}
+                    cy={routeDest.y}
+                    r="28"
+                    fill="none"
+                    stroke="#ffe396"
+                    strokeWidth="12"
+                  />
+                )}
+                {data.ports.map((port) => {
+                  const isHl =
+                    highlightedPortId === port.id || activeRoute?.targetPortId === port.id;
+                  return (
+                    <g
+                      key={port.id}
+                      className="cursor-pointer"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        onPlotPort(port.id);
+                      }}
+                    >
+                      <title>{port.name} — 클릭하여 자동 항해</title>
+                      <circle
+                        cx={port.x}
+                        cy={port.y}
+                        r={isHl ? 46 : 26}
+                        fill={isHl ? '#ffd166' : '#e9c46a'}
+                        fillOpacity={isHl ? 1 : 0.88}
+                        stroke="#0b1c2c"
+                        strokeWidth="10"
+                      />
+                    </g>
+                  );
+                })}
+                {/* Player position beacon */}
+                <circle
+                  cx={state.ship.x}
+                  cy={state.ship.y}
+                  r="34"
+                  fill="#ff5c5c"
+                  stroke="#fff7e6"
+                  strokeWidth="14"
                 />
-              ))}
-              {data.ports.map((port) => {
-                const isHl = highlightedPortId === port.id;
-                return (
-                  <g
-                    key={port.id}
-                    className="cursor-pointer"
-                    onClick={() => onPlotPort(port.id)}
-                  >
-                    <title>{port.name} — 클릭하여 침로 설정</title>
-                    <circle
-                      cx={port.x}
-                      cy={port.y}
-                      r={isHl ? 42 : 24}
-                      fill={isHl ? '#ffd166' : '#e9c46a'}
-                      fillOpacity={isHl ? 1 : 0.85}
-                      stroke="#0b1c2c"
-                      strokeWidth="10"
-                    />
-                  </g>
-                );
-              })}
-              {/* Player position beacon */}
-              <circle
-                cx={state.ship.x}
-                cy={state.ship.y}
-                r="34"
-                fill="#ff5c5c"
-                stroke="#fff7e6"
-                strokeWidth="14"
-              />
-            </svg>
+              </svg>
+            </div>
           </div>
         </div>
       )}
@@ -294,11 +420,11 @@ export function VoyageHud({
           )}
         </div>
         <div className="hidden md:flex items-center gap-3 text-[10px] text-[#9eb6c7] shrink-0 ml-4">
-          <span>WASD/방향키 또는 바다 클릭: 항해</span>
+          <span>바다·항구·미니맵 클릭: 자동 항해</span>
+          <span>·</span>
+          <span>드래그: 지도 이동</span>
           <span>·</span>
           <span>휠: 확대/축소</span>
-          <span>·</span>
-          <span>Space: 입항</span>
         </div>
       </footer>
     </>
