@@ -2,6 +2,17 @@
 
 소금과 소버린(Salt and Sovereign)의 변경 이력이다. 버전 규칙(`a.b.c`)은 [docs/engineering/workflow-and-versioning.md](docs/engineering/workflow-and-versioning.md)를 따른다.
 
+## [0.2.0] — 2026-12-18
+
+### Added
+- **마우스 포인팅-앤-클릭 전용 항해 UX**:
+  - **순수 코어 해상 항로 탐색(`src/core/world/navigation.ts`)**: 직선 시야 우선 검사 후 `waypoints.json` 경유지 그래프 기반 A* 탐색 및 스트링-풀링 스무딩, 해안 인접 오클릭 자동 스냅, 내륙 클릭 차단(`LAND_BLOCKED`), 항구 근접 히트 판정.
+  - **Phaser 씬 상호작용 개선(`src/game/WorldMapScene.ts`)**: 멀티 경유지 자동 추적·도착 시 자동 입항, 드래그 카메라 패닝(좌/중/우 드래그 이동 vs 짧은 좌클릭 침로 지정 분리), 항구 호버 툴팁(이름·거리·동작 안내), 바다 호버 프리뷰 링, 점선 항로선·목적지 비콘·클릭 파문·내륙 오클릭 X 표시.
+  - **HUD·미니맵·장부 마우스 조작(`src/ui/`, `src/App.tsx`)**: 미니맵 전체(바다·항구) 클릭 자동 항해 및 예정 항로선 표시, 상단 자동 항해 배지(남은 해리·취소 ×), 우측 하단 `내 배로` 복귀 및 `+ / −` 확대/축소 버튼, 항구 오버레이 `지도 보기` 버튼, 항해 장부 `출항 항해` 원클릭 출발.
+
+### Fixed
+- **지브롤터 해협 및 도서 주변 협소 통과 구간 수정**: `SHIP_COLLISION_RADIUS`를 `9 → 5`로 조정하고 `sea_ligurian`, `sea_corsica_n`, `sea_sardinia_w` 경유지를 외해로 미세 보정하여 모든 경유지 엣지가 선체 충돌 반경 기준으로 통과 가능하도록 수정(리스본→발렌시아 실항해 계약 테스트로 검증).
+
 ## [0.1.0] — 2026-12-18
 
 ### Added

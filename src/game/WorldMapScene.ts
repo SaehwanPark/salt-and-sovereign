@@ -1,19 +1,34 @@
 import Phaser from 'phaser';
 import {
   advanceSailingStep,
+  computeRouteDistance,
   distance,
   dockAtPort,
+  findNearestNavigablePoint,
+  findPortNearPoint,
+  hasClearSeaLine,
+  isShipBlocked,
+  planSeaRoute,
   WORLD_CONSTANTS,
 } from '../core/index.ts';
-import type { GameState, PortId, ShipId, StaticGameData } from '../core/index.ts';
+import type { GameState, PortDef, PortId, RoutePoint, ShipId, StaticGameData } from '../core/index.ts';
 import { soundEngine } from '../audio/soundEngine.ts';
 import { buildMediterraneanMapCanvas, buildShipSpriteCanvas } from './mapTexture.ts';
+
+export interface ActiveRouteSnapshot {
+  readonly points: readonly RoutePoint[];
+  readonly targetPortId: PortId | null;
+  readonly targetPortName: string | null;
+  readonly remainingDistance: number;
+}
 
 export interface SceneCallbacks {
   readonly onStateUpdate: (state: GameState) => void;
   readonly onDock: (state: GameState, portId: PortId) => void;
   readonly onRescue: (state: GameState, portId: PortId) => void;
   readonly onToast: (text: string, tone: 'info' | 'gold' | 'warning') => void;
+  readonly onRouteChange?: (route: ActiveRouteSnapshot | null) => void;
+  readonly onCameraFollowChange?: (following: boolean) => void;
 }
 
 interface WindStreak {
@@ -32,6 +47,33 @@ interface WakeDot {
   radius: number;
 }
 
+interface ClickRipple {
+  x: number;
+  y: number;
+  life: number;
+  maxLife: number;
+  color: number;
+  isCross: boolean;
+}
+
+interface DragState {
+  startScreenX: number;
+  startScreenY: number;
+  lastScreenX: number;
+  lastScreenY: number;
+  button: number;
+  isDragging: boolean;
+}
+
+interface ActiveRoute {
+  points: RoutePoint[];
+  targetPortId: PortId | null;
+}
+
+const DRAG_THRESHOLD_PX = 6;
+const PORT_CLICK_RADIUS = 28;
+const INTERMEDIATE_WP_RADIUS = 16;
+
 export class WorldMapScene extends Phaser.Scene {
   private readonly dataRef: StaticGameData;
   private readonly callbacks: SceneCallbacks;
@@ -39,15 +81,24 @@ export class WorldMapScene extends Phaser.Scene {
   private speedScale: 0 | 1 | 2 = 1;
   private highlightedPortId: PortId | null = null;
   private titleMode = true;
+  private cameraFollowing = true;
 
   private shipSprite!: Phaser.GameObjects.Image;
   private activeShipTextureId: ShipId | null = null;
   private fxGraphics!: Phaser.GameObjects.Graphics;
   private windGraphics!: Phaser.GameObjects.Graphics;
   private portRingGraphics!: Phaser.GameObjects.Graphics;
+  private routeGraphics!: Phaser.GameObjects.Graphics;
+  private hoverTooltip!: Phaser.GameObjects.Text;
   private portLabels = new Map<PortId, Phaser.GameObjects.Text>();
 
-  private targetPoint: { x: number; y: number; autoDockPortId: PortId | null } | null = null;
+  private activeRoute: ActiveRoute | null = null;
+  private dragState: DragState | null = null;
+  private hoverWorldPt: RoutePoint | null = null;
+  private hoverPort: PortDef | null = null;
+  private hoverSnappedPt: RoutePoint | null = null;
+  private hoverLandBlocked = false;
+
   private cursors: Phaser.Types.Input.Keyboard.CursorKeys | null = null;
   private wasd: {
     w: Phaser.Input.Keyboard.Key;
@@ -62,6 +113,7 @@ export class WorldMapScene extends Phaser.Scene {
 
   private windStreaks: WindStreak[] = [];
   private wakeTrail: WakeDot[] = [];
+  private clickRipples: ClickRipple[] = [];
   private wakeTimer = 0;
   private uiSyncTimer = 0;
   private lastBumpSoundTime = 0;
@@ -88,9 +140,8 @@ export class WorldMapScene extends Phaser.Scene {
       this.shipSprite.setPosition(nextState.ship.x, nextState.ship.y);
       this.shipSprite.setRotation(nextState.ship.headingRad);
     }
-    // Clear previous click-to-sail destination when docking or undocking externally.
     if (prevStatus !== nextState.status.kind) {
-      this.targetPoint = null;
+      this.clearRouteInternal();
     }
   }
 
@@ -102,7 +153,7 @@ export class WorldMapScene extends Phaser.Scene {
     this.titleMode = active;
     if (!active && this.cameras?.main) {
       this.cameras.main.setZoom(this.lastCameraZoom);
-      this.cameras.main.startFollow(this.shipSprite, true, 0.08, 0.08);
+      this.enableCameraFollow();
     }
   }
 
@@ -112,14 +163,19 @@ export class WorldMapScene extends Phaser.Scene {
 
   public adjustZoom(delta: number): void {
     if (!this.cameras?.main) return;
-    const next = Phaser.Math.Clamp(this.cameras.main.zoom + delta, 0.68, 2.0);
+    const next = Phaser.Math.Clamp(this.cameras.main.zoom + delta, 0.55, 2.0);
     this.lastCameraZoom = next;
     this.cameras.main.setZoom(next);
   }
 
   public focusShip(): void {
     if (!this.cameras?.main || !this.shipSprite) return;
-    this.cameras.main.pan(this.shipSprite.x, this.shipSprite.y, 400, 'Sine.easeInOut');
+    this.enableCameraFollow();
+  }
+
+  public clearRoute(): void {
+    if (!this.activeRoute) return;
+    this.clearRouteInternal();
   }
 
   public tryDockNearest(): void {
@@ -129,20 +185,170 @@ export class WorldMapScene extends Phaser.Scene {
     const res = dockAtPort(this.currentState, this.dataRef, portId);
     if (res.ok) {
       this.currentState = res.value;
-      this.targetPoint = null;
+      this.clearRouteInternal();
       soundEngine.play('bell');
       this.callbacks.onDock(res.value, portId);
     }
   }
 
   public sailTowardPort(portId: PortId): void {
+    if (this.currentState.status.kind !== 'sailing') return;
     const port = this.dataRef.portsById.get(portId);
     if (!port) return;
-    this.targetPoint = { x: port.x, y: port.y, autoDockPortId: portId };
+
+    if (this.currentState.status.canDockPortId === portId) {
+      this.tryDockNearest();
+      return;
+    }
+
+    const res = planSeaRoute(
+      this.currentState.ship.x,
+      this.currentState.ship.y,
+      port.x,
+      port.y,
+      this.dataRef,
+      { targetPortId: portId },
+    );
+    if (!res.ok) {
+      soundEngine.play('bump');
+      this.callbacks.onToast(`${port.name}(으)로 이어지는 해상 항로를 찾지 못했습니다.`, 'warning');
+      return;
+    }
+
+    this.activeRoute = {
+      points: [...res.value.points],
+      targetPortId: portId,
+    };
+    this.spawnRipple(port.x, port.y, 0xf6d784, false);
+    soundEngine.play('click');
+    this.emitRouteChange();
+
+    const pausedHint = this.speedScale === 0 ? ' (현재 정지 중 — 1x/2x 선택)' : '';
+    this.callbacks.onToast(`${port.name}(으)로 자동 항해 침로를 설정했습니다.${pausedHint}`, 'info');
+  }
+
+  public sailToPoint(worldX: number, worldY: number): void {
+    if (this.currentState.status.kind !== 'sailing') return;
+    const nearPort = findPortNearPoint(worldX, worldY, this.dataRef, PORT_CLICK_RADIUS);
+    if (nearPort) {
+      this.sailTowardPort(nearPort.id);
+      return;
+    }
+
+    const res = planSeaRoute(
+      this.currentState.ship.x,
+      this.currentState.ship.y,
+      worldX,
+      worldY,
+      this.dataRef,
+      { snapFromLand: true },
+    );
+    if (!res.ok) {
+      this.spawnRipple(worldX, worldY, 0xe06c64, true);
+      soundEngine.play('bump');
+      this.callbacks.onToast('육지입니다. 바다 지점이나 항구를 클릭해 주세요.', 'warning');
+      return;
+    }
+
+    const dest = res.value.points[res.value.points.length - 1];
+    this.activeRoute = {
+      points: [...res.value.points],
+      targetPortId: null,
+    };
+    if (dest) this.spawnRipple(dest.x, dest.y, 0xf6d784, false);
+    soundEngine.play('click');
+    this.emitRouteChange();
+
+    if (res.value.snappedFromLand) {
+      this.callbacks.onToast('해안과 가까운 인근 해역으로 침로를 보정했습니다.', 'info');
+    } else if (this.speedScale === 0) {
+      this.callbacks.onToast('침로를 설정했습니다. (현재 정지 중 — 1x/2x 선택)', 'info');
+    } else {
+      this.callbacks.onToast('지정 해역으로 침로를 설정했습니다.', 'info');
+    }
+  }
+
+  private enableCameraFollow(): void {
+    if (!this.cameras?.main || !this.shipSprite) return;
+    this.cameras.main.startFollow(this.shipSprite, true, 0.08, 0.08);
+    if (!this.cameraFollowing) {
+      this.cameraFollowing = true;
+      this.callbacks.onCameraFollowChange?.(true);
+    }
+  }
+
+  private disableCameraFollow(): void {
+    if (!this.cameras?.main) return;
+    this.cameras.main.stopFollow();
+    if (this.cameraFollowing) {
+      this.cameraFollowing = false;
+      this.callbacks.onCameraFollowChange?.(false);
+    }
+  }
+
+  private clearRouteInternal(): void {
+    this.activeRoute = null;
+    this.callbacks.onRouteChange?.(null);
+  }
+
+  private emitRouteChange(): void {
+    if (!this.activeRoute || this.activeRoute.points.length === 0) {
+      this.callbacks.onRouteChange?.(null);
+      return;
+    }
+    const targetPort = this.activeRoute.targetPortId
+      ? this.dataRef.portsById.get(this.activeRoute.targetPortId) ?? null
+      : null;
+    this.callbacks.onRouteChange?.({
+      points: [...this.activeRoute.points],
+      targetPortId: this.activeRoute.targetPortId,
+      targetPortName: targetPort?.name ?? null,
+      remainingDistance: Math.round(
+        computeRouteDistance(
+          this.currentState.ship.x,
+          this.currentState.ship.y,
+          this.activeRoute.points,
+        ),
+      ),
+    });
+  }
+
+  private spawnRipple(x: number, y: number, color: number, isCross: boolean): void {
+    this.clickRipples.push({
+      x,
+      y,
+      life: isCross ? 0.85 : 0.7,
+      maxLife: isCross ? 0.85 : 0.7,
+      color,
+      isCross,
+    });
+    if (this.clickRipples.length > 10) this.clickRipples.shift();
+  }
+
+  private findPortAtLabelOrPoint(worldX: number, worldY: number): PortDef | null {
+    const near = findPortNearPoint(worldX, worldY, this.dataRef, PORT_CLICK_RADIUS);
+    if (near) return near;
+    for (const [portId, label] of this.portLabels) {
+      if (label.getBounds().contains(worldX, worldY)) {
+        return this.dataRef.portsById.get(portId) ?? null;
+      }
+    }
+    return null;
+  }
+
+  private handleChartClick(worldX: number, worldY: number): void {
+    soundEngine.unlock();
+    const hitPort = this.findPortAtLabelOrPoint(worldX, worldY);
+    if (hitPort) {
+      this.sailTowardPort(hitPort.id);
+    } else {
+      this.sailToPoint(worldX, worldY);
+    }
   }
 
   public create(): void {
     const { worldWidth, worldHeight } = this.dataRef.geometry;
+    this.input.mouse?.disableContextMenu();
 
     // Generate cartographic chart texture once.
     const mapCanvas = buildMediterraneanMapCanvas(this.dataRef);
@@ -165,28 +371,12 @@ export class WorldMapScene extends Phaser.Scene {
     }));
 
     this.windGraphics = this.add.graphics();
-    this.portRingGraphics = this.add.graphics();
-    this.fxGraphics = this.add.graphics();
+    this.routeGraphics = this.add.graphics().setDepth(8);
+    this.portRingGraphics = this.add.graphics().setDepth(10);
+    this.fxGraphics = this.add.graphics().setDepth(15);
 
-    // Render interactive port markers and vintage labels.
+    // Render vintage port labels (clicks handled via unified drag-safe pointerup).
     for (const port of this.dataRef.ports) {
-      const hitZone = this.add
-        .circle(port.x, port.y, 18, 0x000000, 0.001)
-        .setInteractive({ useHandCursor: true });
-      hitZone.on('pointerdown', (pointer: Phaser.Input.Pointer) => {
-        if (this.titleMode || this.currentState.status.kind !== 'sailing') return;
-        pointer.event.stopPropagation();
-        soundEngine.unlock();
-        if (this.currentState.status.canDockPortId === port.id) {
-          this.tryDockNearest();
-        } else {
-          this.targetPoint = { x: port.x, y: port.y, autoDockPortId: port.id };
-          soundEngine.play('click');
-          this.callbacks.onToast(`${port.name} 방향으로 침로를 설정했습니다.`, 'info');
-        }
-      });
-
-      // Port label offset slightly north or south to stay clear of water lane markers.
       const offsetY =
         port.id === 'alexandria' || port.id === 'tunis' || port.id === 'seville' ? 22 : -22;
       const label = this.add
@@ -199,21 +389,23 @@ export class WorldMapScene extends Phaser.Scene {
           strokeThickness: 3.5,
         })
         .setOrigin(0.5)
-        .setInteractive({ useHandCursor: true });
-      label.on('pointerdown', (pointer: Phaser.Input.Pointer) => {
-        if (this.titleMode || this.currentState.status.kind !== 'sailing') return;
-        pointer.event.stopPropagation();
-        soundEngine.unlock();
-        if (this.currentState.status.canDockPortId === port.id) {
-          this.tryDockNearest();
-        } else {
-          this.targetPoint = { x: port.x, y: port.y, autoDockPortId: port.id };
-          soundEngine.play('click');
-          this.callbacks.onToast(`${port.name} 방향으로 침로를 설정했습니다.`, 'info');
-        }
-      });
+        .setDepth(12);
       this.portLabels.set(port.id, label);
     }
+
+    // Hover tooltip rendered cleanly above ships & ports.
+    this.hoverTooltip = this.add
+      .text(0, 0, '', {
+        fontFamily: '"Noto Sans KR", sans-serif',
+        fontSize: '11px',
+        fontStyle: 'bold',
+        color: '#fff4d4',
+        backgroundColor: 'rgba(10, 25, 40, 0.9)',
+        padding: { x: 8, y: 4 },
+      })
+      .setOrigin(0.5, 1)
+      .setDepth(35)
+      .setVisible(false);
 
     // Player flagship sprite.
     this.shipSprite = this.add
@@ -234,16 +426,116 @@ export class WorldMapScene extends Phaser.Scene {
       cam.centerOn(780, 420);
       cam.setZoom(0.88);
     } else {
-      cam.startFollow(this.shipSprite, true, 0.08, 0.08);
+      this.enableCameraFollow();
     }
 
-    // Click-to-sail on open water.
+    // Unified pointer handling: short left-click plots course/docks; drag pans camera.
     this.input.on('pointerdown', (pointer: Phaser.Input.Pointer) => {
-      if (this.titleMode || this.currentState.status.kind !== 'sailing') return;
-      soundEngine.unlock();
-      if (pointer.rightButtonDown()) return;
+      if (this.titleMode) return;
+      if (pointer.event.target !== this.game.canvas) return;
+      this.dragState = {
+        startScreenX: pointer.x,
+        startScreenY: pointer.y,
+        lastScreenX: pointer.x,
+        lastScreenY: pointer.y,
+        button: pointer.button,
+        isDragging: false,
+      };
+    });
+
+    this.input.on('pointermove', (pointer: Phaser.Input.Pointer) => {
+      if (this.titleMode) {
+        this.hoverPort = null;
+        this.hoverWorldPt = null;
+        this.hoverTooltip.setVisible(false);
+        return;
+      }
+
+      if (this.dragState) {
+        const totalDist = distance(
+          this.dragState.startScreenX,
+          this.dragState.startScreenY,
+          pointer.x,
+          pointer.y,
+        );
+        const wantsPan =
+          this.dragState.button === 1 ||
+          this.dragState.button === 2 ||
+          totalDist > DRAG_THRESHOLD_PX;
+
+        if (wantsPan) {
+          this.dragState.isDragging = true;
+          this.disableCameraFollow();
+          const dx = (pointer.x - this.dragState.lastScreenX) / cam.zoom;
+          const dy = (pointer.y - this.dragState.lastScreenY) / cam.zoom;
+          cam.scrollX -= dx;
+          cam.scrollY -= dy;
+          this.input.setDefaultCursor('grabbing');
+        }
+        this.dragState.lastScreenX = pointer.x;
+        this.dragState.lastScreenY = pointer.y;
+      }
+
       const worldPt = cam.getWorldPoint(pointer.x, pointer.y);
-      this.targetPoint = { x: worldPt.x, y: worldPt.y, autoDockPortId: null };
+      this.hoverWorldPt = { x: worldPt.x, y: worldPt.y };
+
+      if (this.currentState.status.kind === 'sailing' && !this.dragState?.isDragging) {
+        this.hoverPort = this.findPortAtLabelOrPoint(worldPt.x, worldPt.y);
+        if (this.hoverPort) {
+          this.hoverLandBlocked = false;
+          this.hoverSnappedPt = null;
+          this.input.setDefaultCursor('pointer');
+        } else {
+          const blocked = isShipBlocked(
+            worldPt.x,
+            worldPt.y,
+            WORLD_CONSTANTS.SHIP_COLLISION_RADIUS,
+            this.dataRef.geometry,
+          );
+          if (blocked) {
+            const snapped = findNearestNavigablePoint(
+              worldPt.x,
+              worldPt.y,
+              this.dataRef.geometry,
+            );
+            this.hoverSnappedPt = snapped;
+            this.hoverLandBlocked = snapped === null;
+            this.input.setDefaultCursor(snapped ? 'crosshair' : 'default');
+          } else {
+            this.hoverSnappedPt = null;
+            this.hoverLandBlocked = false;
+            this.input.setDefaultCursor('crosshair');
+          }
+        }
+      } else if (!this.dragState?.isDragging) {
+        this.hoverPort = null;
+        this.hoverSnappedPt = null;
+        this.hoverLandBlocked = false;
+        this.input.setDefaultCursor('grab');
+      }
+    });
+
+    this.input.on('pointerup', (pointer: Phaser.Input.Pointer) => {
+      const ds = this.dragState;
+      this.dragState = null;
+      if (!ds || this.titleMode) return;
+
+      if (!ds.isDragging && ds.button === 0 && this.currentState.status.kind === 'sailing') {
+        if (pointer.event.target === this.game.canvas) {
+          const worldPt = cam.getWorldPoint(pointer.x, pointer.y);
+          this.handleChartClick(worldPt.x, worldPt.y);
+        }
+      }
+      this.input.setDefaultCursor(
+        this.currentState.status.kind === 'sailing' ? (this.hoverPort ? 'pointer' : 'crosshair') : 'grab',
+      );
+    });
+
+    this.input.on('gameout', () => {
+      this.hoverWorldPt = null;
+      this.hoverPort = null;
+      this.hoverSnappedPt = null;
+      this.hoverTooltip.setVisible(false);
     });
 
     // Mouse wheel zoom.
@@ -308,7 +600,7 @@ export class WorldMapScene extends Phaser.Scene {
       this.tryDockNearest();
     }
 
-    // Compute steering vector from keyboard (overrides click-to-sail) or target waypoint.
+    // Compute steering vector from keyboard (overrides route) or active waypoint route.
     let desiredHeadingRad: number | null = null;
     let throttle = 0;
 
@@ -324,31 +616,60 @@ export class WorldMapScene extends Phaser.Scene {
         soundEngine.unlock();
         desiredHeadingRad = Math.atan2(my, mx);
         throttle = 1;
-        this.targetPoint = null;
-      } else if (this.targetPoint) {
-        const d = distance(
-          this.currentState.ship.x,
-          this.currentState.ship.y,
-          this.targetPoint.x,
-          this.targetPoint.y,
-        );
-        if (this.targetPoint.autoDockPortId && d <= WORLD_CONSTANTS.DOCK_RADIUS - 8) {
-          const dockId = this.targetPoint.autoDockPortId;
-          this.targetPoint = null;
-          const res = dockAtPort(this.currentState, this.dataRef, dockId);
-          if (res.ok) {
-            this.currentState = res.value;
-            soundEngine.play('bell');
-            this.callbacks.onDock(res.value, dockId);
+        this.enableCameraFollow();
+        this.clearRouteInternal();
+      } else if (this.activeRoute && this.activeRoute.points.length > 0) {
+        // Advance through intermediate waypoints smoothly.
+        while (this.activeRoute && this.activeRoute.points.length > 1) {
+          const wp = this.activeRoute.points[0];
+          const nextWp = this.activeRoute.points[1];
+          if (!wp) break;
+          const dWp = distance(this.currentState.ship.x, this.currentState.ship.y, wp.x, wp.y);
+          const canCutCorner =
+            nextWp !== undefined &&
+            dWp < 32 &&
+            hasClearSeaLine(
+              this.currentState.ship.x,
+              this.currentState.ship.y,
+              nextWp.x,
+              nextWp.y,
+              this.dataRef.geometry,
+              WORLD_CONSTANTS.SHIP_COLLISION_RADIUS,
+            );
+          if (dWp < INTERMEDIATE_WP_RADIUS || canCutCorner) {
+            this.activeRoute.points.shift();
+          } else {
+            break;
           }
-        } else if (d < 10) {
-          this.targetPoint = null;
-        } else {
-          desiredHeadingRad = Math.atan2(
-            this.targetPoint.y - this.currentState.ship.y,
-            this.targetPoint.x - this.currentState.ship.x,
+        }
+
+        const currentTarget = this.activeRoute?.points[0];
+        if (this.activeRoute && currentTarget) {
+          const d = distance(
+            this.currentState.ship.x,
+            this.currentState.ship.y,
+            currentTarget.x,
+            currentTarget.y,
           );
-          throttle = d < 32 ? 0.55 : 1;
+          const isFinal = this.activeRoute.points.length === 1;
+          if (isFinal && this.activeRoute.targetPortId && d <= WORLD_CONSTANTS.DOCK_RADIUS - 6) {
+            const dockId = this.activeRoute.targetPortId;
+            this.clearRouteInternal();
+            const res = dockAtPort(this.currentState, this.dataRef, dockId);
+            if (res.ok) {
+              this.currentState = res.value;
+              soundEngine.play('bell');
+              this.callbacks.onDock(res.value, dockId);
+            }
+          } else if (isFinal && !this.activeRoute.targetPortId && d < 10) {
+            this.clearRouteInternal();
+          } else {
+            desiredHeadingRad = Math.atan2(
+              currentTarget.y - this.currentState.ship.y,
+              currentTarget.x - this.currentState.ship.x,
+            );
+            throttle = isFinal && d < 32 ? 0.55 : 1;
+          }
         }
       }
 
@@ -370,7 +691,7 @@ export class WorldMapScene extends Phaser.Scene {
       }
 
       if (step.rescuedToPortId) {
-        this.targetPoint = null;
+        this.clearRouteInternal();
         soundEngine.play('alert');
         this.callbacks.onRescue(step.state, step.rescuedToPortId);
       }
@@ -399,12 +720,15 @@ export class WorldMapScene extends Phaser.Scene {
       if (step.dayAdvanced || this.uiSyncTimer >= 0.12) {
         this.uiSyncTimer = 0;
         this.callbacks.onStateUpdate(this.currentState);
+        if (this.activeRoute) this.emitRouteChange();
       }
     }
 
     this.drawWindStreaks(dt);
+    this.drawRouteOverlay();
     this.drawPortMarkers();
     this.drawEffects(dt);
+    this.updateHoverTooltip();
   }
 
   private drawWindStreaks(dt: number): void {
@@ -433,6 +757,86 @@ export class WorldMapScene extends Phaser.Scene {
     }
   }
 
+  private drawDashedLine(
+    g: Phaser.GameObjects.Graphics,
+    x1: number,
+    y1: number,
+    x2: number,
+    y2: number,
+    dashLen: number,
+    gapLen: number,
+  ): void {
+    const segDist = distance(x1, y1, x2, y2);
+    if (segDist <= 1) return;
+    const ux = (x2 - x1) / segDist;
+    const uy = (y2 - y1) / segDist;
+    let cursor = 0;
+    while (cursor < segDist) {
+      const end = Math.min(cursor + dashLen, segDist);
+      g.beginPath();
+      g.moveTo(x1 + ux * cursor, y1 + uy * cursor);
+      g.lineTo(x1 + ux * end, y1 + uy * end);
+      g.strokePath();
+      cursor += dashLen + gapLen;
+    }
+  }
+
+  private drawRouteOverlay(): void {
+    const g = this.routeGraphics;
+    g.clear();
+    if (!this.activeRoute || this.activeRoute.points.length === 0) return;
+    if (this.currentState.status.kind !== 'sailing') return;
+
+    const pts = this.activeRoute.points;
+    let cx = this.currentState.ship.x;
+    let cy = this.currentState.ship.y;
+
+    for (let i = 0; i < pts.length; i++) {
+      const pt = pts[i];
+      if (!pt) continue;
+      // Dark cartographic ink backing + warm brass dashed course line.
+      g.lineStyle(4, 0x0b1c2c, 0.35);
+      this.drawDashedLine(g, cx, cy, pt.x, pt.y, 10, 7);
+      g.lineStyle(2.1, 0xf6d784, 0.9);
+      this.drawDashedLine(g, cx, cy, pt.x, pt.y, 10, 7);
+
+      if (i < pts.length - 1) {
+        g.fillStyle(0x102437, 0.85);
+        g.fillCircle(pt.x, pt.y, 4);
+        g.fillStyle(0xf6d784, 0.92);
+        g.fillCircle(pt.x, pt.y, 2.2);
+      }
+      cx = pt.x;
+      cy = pt.y;
+    }
+
+    const dest = pts[pts.length - 1];
+    if (!dest) return;
+    const pulse = 0.5 + 0.5 * Math.sin(this.elapsedTime * 5);
+
+    if (this.activeRoute.targetPortId) {
+      g.lineStyle(2.2, 0xffd166, 0.7 + pulse * 0.3);
+      g.strokeCircle(dest.x, dest.y, 16 + pulse * 7);
+    } else {
+      // Compass crosshair beacon for open-water destination.
+      const r = 8 + pulse * 4;
+      g.lineStyle(2, 0xf6d784, 0.9);
+      g.strokeCircle(dest.x, dest.y, r);
+      g.beginPath();
+      g.moveTo(dest.x - r - 4, dest.y);
+      g.lineTo(dest.x - r + 3, dest.y);
+      g.moveTo(dest.x + r - 3, dest.y);
+      g.lineTo(dest.x + r + 4, dest.y);
+      g.moveTo(dest.x, dest.y - r - 4);
+      g.lineTo(dest.x, dest.y - r + 3);
+      g.moveTo(dest.x, dest.y + r - 3);
+      g.lineTo(dest.x, dest.y + r + 4);
+      g.strokePath();
+      g.fillStyle(0xfff0be, 0.95);
+      g.fillCircle(dest.x, dest.y, 2.5);
+    }
+  }
+
   private drawPortMarkers(): void {
     const g = this.portRingGraphics;
     g.clear();
@@ -441,15 +845,18 @@ export class WorldMapScene extends Phaser.Scene {
       this.currentState.status.kind === 'sailing'
         ? this.currentState.status.canDockPortId
         : this.currentState.status.portId;
+    const targetPortId = this.activeRoute?.targetPortId ?? null;
 
     for (const port of this.dataRef.ports) {
       const isCanDock = canDockId === port.id;
-      const isHighlighted = this.highlightedPortId === port.id;
+      const isHovered = this.hoverPort?.id === port.id;
+      const isHighlighted =
+        this.highlightedPortId === port.id || targetPortId === port.id || isHovered;
       const isVisited = this.currentState.stats.portsVisited.includes(port.id);
 
       if (isHighlighted) {
-        g.lineStyle(2.5, 0xf2b949, 0.45 + pulse * 0.45);
-        g.strokeCircle(port.x, port.y, 26 + pulse * 10);
+        g.lineStyle(isHovered ? 2.6 : 2.2, 0xffd166, 0.45 + pulse * 0.45);
+        g.strokeCircle(port.x, port.y, (isHovered ? 21 : 25) + pulse * 7);
       }
 
       if (isCanDock) {
@@ -460,18 +867,20 @@ export class WorldMapScene extends Phaser.Scene {
       }
 
       // Outer brass harbor ring
+      const ringR = isHovered ? 11 : 9;
       g.fillStyle(0x11273b, 0.92);
-      g.fillCircle(port.x, port.y, 9);
+      g.fillCircle(port.x, port.y, ringR);
       g.lineStyle(2.2, isHighlighted ? 0xffd166 : isVisited ? 0xe0b565 : 0x9ab3c4, 0.95);
-      g.strokeCircle(port.x, port.y, 9);
+      g.strokeCircle(port.x, port.y, ringR);
 
       // Warm harbor lantern dot
-      g.fillStyle(isCanDock ? 0xffdf80 : isVisited ? 0xeec16d : 0xc6dae6, 1);
-      g.fillCircle(port.x, port.y, 4);
+      g.fillStyle(isCanDock || isHovered ? 0xffdf80 : isVisited ? 0xeec16d : 0xc6dae6, 1);
+      g.fillCircle(port.x, port.y, isHovered ? 5 : 4);
 
       const label = this.portLabels.get(port.id);
       if (label) {
         label.setColor(isHighlighted ? '#ffd97d' : isCanDock ? '#fff3cc' : '#f0e2c3');
+        label.setScale(isHovered ? 1.07 : 1);
       }
     }
   }
@@ -480,7 +889,7 @@ export class WorldMapScene extends Phaser.Scene {
     const g = this.fxGraphics;
     g.clear();
 
-    // Wake foam rings fading behind stern
+    // Wake foam rings fading behind stern.
     for (let i = this.wakeTrail.length - 1; i >= 0; i--) {
       const dot = this.wakeTrail[i];
       if (!dot) continue;
@@ -495,21 +904,70 @@ export class WorldMapScene extends Phaser.Scene {
       g.fillCircle(dot.x, dot.y, r);
     }
 
-    // Course line & beacon when click-to-sail is active
-    if (this.targetPoint && this.currentState.status.kind === 'sailing') {
-      const tx = this.targetPoint.x;
-      const ty = this.targetPoint.y;
-      g.lineStyle(1.8, 0xf2d17b, 0.55);
-      g.beginPath();
-      g.moveTo(this.currentState.ship.x, this.currentState.ship.y);
-      g.lineTo(tx, ty);
-      g.strokePath();
-
-      const pulse = 0.5 + 0.5 * Math.sin(this.elapsedTime * 5);
-      g.lineStyle(2, 0xf6d784, 0.85);
-      g.strokeCircle(tx, ty, 7 + pulse * 5);
-      g.fillStyle(0xf6d784, 0.7);
-      g.fillCircle(tx, ty, 2.5);
+    // Expanding click confirmation / inland rejection ripples.
+    for (let i = this.clickRipples.length - 1; i >= 0; i--) {
+      const rip = this.clickRipples[i];
+      if (!rip) continue;
+      rip.life -= dt;
+      if (rip.life <= 0) {
+        this.clickRipples.splice(i, 1);
+        continue;
+      }
+      const progress = 1 - rip.life / rip.maxLife;
+      const alpha = (1 - progress) * 0.85;
+      if (rip.isCross) {
+        const s = 6 + progress * 4;
+        g.lineStyle(2.4, rip.color, alpha);
+        g.beginPath();
+        g.moveTo(rip.x - s, rip.y - s);
+        g.lineTo(rip.x + s, rip.y + s);
+        g.moveTo(rip.x + s, rip.y - s);
+        g.lineTo(rip.x - s, rip.y + s);
+        g.strokePath();
+      } else {
+        g.lineStyle(2, rip.color, alpha);
+        g.strokeCircle(rip.x, rip.y, 6 + progress * 22);
+      }
     }
+
+    // Subtle sea hover preview cursor ring when sailing.
+    if (
+      this.currentState.status.kind === 'sailing' &&
+      !this.titleMode &&
+      !this.dragState?.isDragging &&
+      !this.hoverPort &&
+      !this.hoverLandBlocked &&
+      this.hoverWorldPt
+    ) {
+      const pt = this.hoverSnappedPt ?? this.hoverWorldPt;
+      g.lineStyle(1.4, 0xf6d784, this.hoverSnappedPt ? 0.55 : 0.4);
+      g.strokeCircle(pt.x, pt.y, 7);
+      g.fillStyle(0xf6d784, 0.32);
+      g.fillCircle(pt.x, pt.y, 2);
+    }
+  }
+
+  private updateHoverTooltip(): void {
+    if (
+      this.titleMode ||
+      this.dragState?.isDragging ||
+      this.currentState.status.kind !== 'sailing' ||
+      !this.hoverPort
+    ) {
+      this.hoverTooltip.setVisible(false);
+      return;
+    }
+
+    const p = this.hoverPort;
+    const isCanDock = this.currentState.status.canDockPortId === p.id;
+    const distNm = Math.round(
+      distance(this.currentState.ship.x, this.currentState.ship.y, p.x, p.y) * 0.6,
+    );
+    const actionText = isCanDock ? '클릭: 즉시 입항' : `클릭: 자동 항해 · 입항 (${distNm}해리)`;
+    this.hoverTooltip.setText(`${p.name} — ${actionText}`);
+    const tipY = p.id === 'venice' ? p.y + 44 : p.y - 34;
+    this.hoverTooltip.setPosition(p.x, tipY);
+    this.hoverTooltip.setOrigin(0.5, p.id === 'venice' ? 0 : 1);
+    this.hoverTooltip.setVisible(true);
   }
 }

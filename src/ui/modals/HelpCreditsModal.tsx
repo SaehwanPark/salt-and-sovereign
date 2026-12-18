@@ -21,11 +21,12 @@ export function HelpCreditsModal({ onClose }: HelpCreditsModalProps) {
           <div className="parchment-card rounded-lg p-3">
             <h3 className="font-bold text-sm mb-1.5">핵심 조작</h3>
             <ul className="space-y-1 text-[#463621]">
-              <li>• <strong>WASD / 방향키</strong> 또는 <strong>바다·항구·미니맵 클릭</strong>: 선박 조타 및 침로 설정</li>
-              <li>• <strong>Space / E</strong>: 항구 근처 입항 반경 진입 시 입항</li>
-              <li>• <strong>마우스 휠 / +/-</strong>: 지중해 해도 확대 및 축소</li>
-              <li>• <strong>1~4</strong>: 항구 내 교역소 · 조선소 · 보급 · 장부 빠른 전환</li>
-              <li>• <strong>M</strong>: 파도 환경음·효과음 음소거 전환</li>
+              <li>• <strong>바다·항구·미니맵 클릭</strong>: 해안선과 섬을 우회하는 해상 항로를 자동 계산해 항해합니다. 항구를 찍으면 도착 즉시 입항합니다.</li>
+              <li>• <strong>마우스 드래그</strong>: 지중해 해도를 자유롭게 이동해 먼 항구를 선택할 수 있습니다. (<strong>내 배로</strong> 버튼으로 복귀)</li>
+              <li>• <strong>마우스 휠 / 우측 하단 + − 버튼</strong>: 지도 확대 및 축소</li>
+              <li>• <strong>상단 항로 배지 취소 ×</strong>: 자동 항해 취소 · <strong>정지/1x/2x</strong>: 항해 속도 조절</li>
+              <li>• <strong>항구 내 조작</strong>: 모든 교역·조선소·보급·장부(<strong>출항 항해</strong>) 기능을 마우스만으로 조작할 수 있습니다.</li>
+              <li>• <strong>선택적 단축키</strong>: WASD/방향키(수동 조타), Space/E(입항), 1~4(항구 탭), M(음소거)</li>
             </ul>
           </div>
 

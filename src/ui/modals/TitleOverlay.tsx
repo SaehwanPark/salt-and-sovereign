@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { WORLD_CONSTANTS } from '../../core/index.ts';
 import type { PortId, StaticGameData } from '../../core/index.ts';
 import { AnchorIcon, CompassIcon } from '../components/Icons.tsx';
 
@@ -89,7 +90,7 @@ export function TitleOverlay({ data, hasSave, onNewGame, onContinue }: TitleOver
         </div>
 
         <p className="text-[10px] text-[#8fa9ba] mt-5">
-          Phase 1 MVP · v0.1.0 · 지중해 코어 루프 (항해 · 동적 교역 · 조선소 · 저장)
+          Phase 1 MVP · v{WORLD_CONSTANTS.APP_VERSION} · 지중해 코어 루프 (마우스 항해 · 동적 교역 · 조선소 · 저장)
         </p>
       </div>
     </div>
