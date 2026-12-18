@@ -11,6 +11,7 @@ import {
   getMajorFactions,
   getPardonCost,
   getPlayerRelation,
+  getPortOwnerId,
   getPortTariffAdjustment,
   getTavernRumorsForPort,
   getVisibleNpcFleets,
@@ -124,7 +125,9 @@ export function buildDiplomacyView(
     const rel = getPlayerRelation(state.diplomacy, f.id);
     const canBrokerPardonHere =
       dockedPort !== null &&
-      (dockedPort.isFreePort || dockedPort.isOutlawPort || dockedPort.factionId === f.id);
+      (dockedPort.isFreePort ||
+        dockedPort.isOutlawPort ||
+        getPortOwnerId(state.diplomacy, data, dockedPort.id) === f.id);
     return {
       factionId: f.id,
       name: f.name,
@@ -154,7 +157,9 @@ export function buildDiplomacyView(
   return {
     falseFlagFactionId: state.diplomacy.falseFlagFactionId,
     letterOfMarque: state.diplomacy.letterOfMarque,
-    currentPortFactionId: dockedPort?.factionId ?? null,
+    currentPortFactionId: dockedPort
+      ? getPortOwnerId(state.diplomacy, data, dockedPort.id)
+      : null,
     currentPortTariff: portTariff,
     currentPortRisk: portRisk,
     factions,

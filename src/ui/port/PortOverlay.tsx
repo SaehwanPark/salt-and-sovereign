@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { getActiveBlockadeForPort } from '../../core/index.ts';
+import { getActiveBlockadeForPort, getPortOwnerId } from '../../core/index.ts';
 import type { CabinAllocation, FactionId, GameState, GoodId, OfficerId, PortId, ShipId, StaticGameData } from '../../core/index.ts';
 import { AnchorIcon, BookIcon, CoinIcon, CrownIcon, GobletIcon, HammerIcon, ShipIcon, WheatIcon } from '../components/Icons.tsx';
 import { DiplomacyTab } from './DiplomacyTab.tsx';
@@ -31,6 +31,8 @@ interface PortOverlayProps {
   readonly onSignMarque: (factionId: FactionId) => void;
   readonly onResignMarque: () => void;
   readonly onPardon: (factionId: FactionId) => void;
+  readonly onRunBlockade: (portId: PortId) => void;
+  readonly onAssistSiege: (portId: PortId) => void;
   readonly onHighlightPort: (portId: PortId) => void;
   readonly onSailToPort: (portId: PortId) => void;
   readonly onPeekMap: () => void;
@@ -66,13 +68,15 @@ export function PortOverlay({
   onSignMarque,
   onResignMarque,
   onPardon,
+  onRunBlockade,
+  onAssistSiege,
   onHighlightPort,
   onSailToPort,
   onPeekMap,
   onSetSail,
 }: PortOverlayProps) {
   const port = data.portsById.get(portId);
-  const faction = port ? data.factionsById.get(port.factionId) : null;
+  const faction = port ? data.factionsById.get(getPortOwnerId(state.diplomacy, data, port.id)) : null;
   const blockade = port ? getActiveBlockadeForPort(state.worldEvents, port.id, state.day) : null;
 
   useEffect(() => {
@@ -251,6 +255,8 @@ export function PortOverlay({
               onSignMarque={onSignMarque}
               onResignMarque={onResignMarque}
               onPardon={onPardon}
+            onRunBlockade={onRunBlockade}
+            onAssistSiege={onAssistSiege}
             />
           )}
         </div>

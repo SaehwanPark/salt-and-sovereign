@@ -12,6 +12,7 @@ import {
   findPortNearPoint,
   getActiveBlockadeForPort,
   getPlayerRelation,
+  getPortOwnerId,
   getVisibleNpcFleets,
   isShipBlocked,
   planSeaRoute,
@@ -1038,13 +1039,14 @@ export class WorldMapScene extends Phaser.Scene {
       const isHighlighted =
         this.highlightedPortId === port.id || targetPortId === port.id || isHovered;
       const isVisited = this.currentState.stats.portsVisited.includes(port.id);
-      const faction = this.dataRef.factionsById.get(port.factionId);
+      const ownerId = getPortOwnerId(this.currentState.diplomacy, this.dataRef, port.id);
+      const faction = this.dataRef.factionsById.get(ownerId);
       const factionHex = faction ? parseInt(faction.color.replace('#', ''), 16) : 0x9ab3c4;
       const blockade = getActiveBlockadeForPort(this.currentState.worldEvents, port.id, this.currentState.day);
       const isHostile =
         !port.isFreePort &&
         !port.isOutlawPort &&
-        getPlayerRelation(this.currentState.diplomacy, port.factionId).standing === 'hostile';
+        getPlayerRelation(this.currentState.diplomacy, ownerId).standing === 'hostile';
 
       if (blockade) {
         g.lineStyle(2.4, 0xd64545, 0.55 + pulse * 0.4);
@@ -1211,7 +1213,8 @@ export class WorldMapScene extends Phaser.Scene {
     const distNm = Math.round(
       distance(this.currentState.ship.x, this.currentState.ship.y, p.x, p.y) * 0.6,
     );
-    const factionName = this.dataRef.factionsById.get(p.factionId)?.shortName ?? '';
+    const ownerId = getPortOwnerId(this.currentState.diplomacy, this.dataRef, p.id);
+    const factionName = this.dataRef.factionsById.get(ownerId)?.shortName ?? '';
     const risk = computePortRisk(this.currentState, this.dataRef, p.id);
     const blockade = getActiveBlockadeForPort(this.currentState.worldEvents, p.id, this.currentState.day);
     const actionText = isCanDock ? '클릭: 즉시 입항' : `자동 항해 (${distNm}해리)`;

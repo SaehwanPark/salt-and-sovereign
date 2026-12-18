@@ -110,6 +110,8 @@ export function createInitialGameState(
       shipsSunk: 0,
       privateersConverted: 0,
       bountyPaid: 0,
+      portsCaptured: 0,
+      blockadesBroken: 0,
     },
     recentLog: [
       {

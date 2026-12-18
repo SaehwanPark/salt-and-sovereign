@@ -22,6 +22,7 @@ import {
   getFactionPorts,
   getFactionRelation,
   getMajorFactions,
+  getPortOwnerId,
   relationKey,
 } from './factions.ts';
 
@@ -38,6 +39,7 @@ export type MacroActionKind =
   | 'peace'
   | 'privateer'
   | 'blockade'
+  | 'capture'
   | 'pirate_hunt'
   | 'alliance'
   | 'recover';
@@ -64,7 +66,7 @@ export function evaluateFactionUtility(
   if (!fState || !fDef || !fDef.isMajor) return [];
 
   const majors = getMajorFactions(data);
-  const myPorts = getFactionPorts(data, factionId);
+  const myPorts = getFactionPorts(data, factionId, state.diplomacy);
   const candidates: MacroUtilityCandidate[] = [];
 
   const enemies = majors.filter(
@@ -132,8 +134,31 @@ export function evaluateFactionUtility(
       });
     }
 
-    // Blockade an unblockaded enemy port.
-    const enemyPorts = getFactionPorts(data, enemy.id).filter(
+    // Blockade an unblockaded enemy port, or capture a blockaded enemy port (never free/outlaw or last port).
+    const allEnemyPorts = getFactionPorts(data, enemy.id, state.diplomacy).filter(
+      (p) => !p.isFreePort && !p.isOutlawPort,
+    );
+    const blockadedEnemyPorts = allEnemyPorts.filter((p) =>
+      state.worldEvents.some(
+        (ev) =>
+          ev.kind === 'blockade' &&
+          ev.portId === p.id &&
+          ev.sourceFactionId === factionId &&
+          isEventActiveOnDay(ev, state.day),
+      ),
+    );
+    if (allEnemyPorts.length >= 2 && blockadedEnemyPorts.length > 0 && fState.navalStrength >= 62 && fState.treasury >= 2600) {
+      const captureTarget = blockadedEnemyPorts[state.day % blockadedEnemyPorts.length]!;
+      candidates.push({
+        kind: 'capture',
+        factionId,
+        targetFactionId: enemy.id,
+        targetPortId: captureTarget.id,
+        score: 74 + (fState.navalStrength - 60) * 0.9,
+      });
+    }
+
+    const enemyPorts = allEnemyPorts.filter(
       (p) =>
         !state.worldEvents.some(
           (ev) => ev.kind === 'blockade' && ev.portId === p.id && isEventActiveOnDay(ev, state.day),
@@ -413,6 +438,7 @@ export function advanceMacroFactionAi(
   let rng = state.rngState;
   const nextFactions: Record<string, FactionState> = { ...state.diplomacy.factions };
   const nextRelations: Record<string, FactionRelation> = { ...state.diplomacy.relations };
+  const nextPortOwners: Record<string, FactionId> = { ...state.diplomacy.portOwners };
   let worldEvents = [...state.worldEvents];
   let rumors = [...state.rumors];
   let npcFleets = [...state.npcFleets];
@@ -428,7 +454,7 @@ export function advanceMacroFactionAi(
   for (const f of majors) {
     const cur = nextFactions[f.id];
     if (!cur) continue;
-    const portsOwned = getFactionPorts(data, f.id).length;
+    const portsOwned = getFactionPorts(data, f.id, state.diplomacy).length;
     const atWarCount = majors.filter(
       (o) => o.id !== f.id && (nextRelations[relationKey(f.id, o.id)]?.status === 'war'),
     ).length;
@@ -469,6 +495,7 @@ export function advanceMacroFactionAi(
       ...state.diplomacy,
       factions: nextFactions,
       relations: nextRelations,
+      portOwners: nextPortOwners,
     },
   };
   const ranked = evaluateFactionUtility(simState, data, actingFaction.id);
@@ -498,7 +525,7 @@ export function advanceMacroFactionAi(
         id: nextRumorId++,
         day: targetDay,
         portId: extra?.portId ?? actingFaction.homePortId,
-        kind: kind === 'war' || kind === 'blockade' ? ('war' as const) : ('diplomacy' as const),
+        kind: kind === 'war' || kind === 'blockade' || kind === 'capture' ? ('war' as const) : ('diplomacy' as const),
         title: `${actingFaction.shortName} 외교 동향`,
         text,
         ...(extra?.portId ? { targetPortId: extra.portId } : {}),
@@ -555,9 +582,14 @@ export function advanceMacroFactionAi(
           if (ev.kind !== 'war' && ev.kind !== 'blockade') return true;
           const evPort = data.portsById.get(ev.portId);
           if (!evPort) return true;
+          const evOwner = getPortOwnerId(
+            { ...state.diplomacy, portOwners: nextPortOwners },
+            data,
+            evPort.id,
+          );
           const betweenPair =
-            (ev.sourceFactionId === actingFaction.id && evPort.factionId === targetDef.id) ||
-            (ev.sourceFactionId === targetDef.id && evPort.factionId === actingFaction.id);
+            (ev.sourceFactionId === actingFaction.id && evOwner === targetDef.id) ||
+            (ev.sourceFactionId === targetDef.id && evOwner === actingFaction.id);
           return !betweenPair;
         });
 
@@ -586,6 +618,29 @@ export function advanceMacroFactionAi(
             : `${actingFaction.shortName}·${targetDef.shortName} 간 평화 협정이 체결되었습니다.`,
           { targetFactionId: targetDef.id },
           conv.convertedCount > 0 ? 'warning' : 'gold',
+        );
+      }
+    } else if (chosen.kind === 'capture' && chosen.targetPortId && chosen.targetFactionId) {
+      const port = data.portsById.get(chosen.targetPortId);
+      const targetDef = data.factionsById.get(chosen.targetFactionId);
+      const curOwnerPorts = getFactionPorts(
+        data,
+        chosen.targetFactionId,
+        { ...state.diplomacy, portOwners: nextPortOwners },
+      ).filter((p) => !p.isFreePort && !p.isOutlawPort);
+      if (port && targetDef && !port.isFreePort && !port.isOutlawPort && curOwnerPorts.length >= 2) {
+        nextPortOwners[port.id] = actingFaction.id;
+        worldEvents = worldEvents.filter((ev) => !(ev.kind === 'blockade' && ev.portId === port.id));
+        nextFactions[actingFaction.id] = {
+          ...fState,
+          treasury: Math.max(800, fState.treasury - 620),
+          navalStrength: clamp(fState.navalStrength - 5, 30, 100),
+        };
+        pushDecision(
+          'capture',
+          `${actingFaction.shortName} 함대가 봉쇄 끝에 ${port.name} 항구를 점령했습니다! (${targetDef.shortName} → ${actingFaction.shortName})`,
+          { targetFactionId: chosen.targetFactionId, portId: port.id },
+          'warning',
         );
       }
     } else if (chosen.kind === 'blockade' && chosen.targetPortId && chosen.targetFactionId) {
@@ -703,6 +758,7 @@ export function advanceMacroFactionAi(
     ...state.diplomacy,
     factions: nextFactions,
     relations: nextRelations,
+    portOwners: nextPortOwners,
     lastMacroAiDay: targetDay,
     recentDecisions: [...newDecisions, ...state.diplomacy.recentDecisions].slice(0, 16),
     nextDecisionId,

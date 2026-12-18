@@ -59,7 +59,15 @@ export interface DiplomacyDecisionLog {
   readonly factionId: FactionId;
   readonly targetFactionId?: FactionId;
   readonly portId?: PortId;
-  readonly kind: 'war' | 'peace' | 'privateer' | 'blockade' | 'pirate_hunt' | 'alliance' | 'conversion';
+  readonly kind:
+    | 'war'
+    | 'peace'
+    | 'privateer'
+    | 'blockade'
+    | 'capture'
+    | 'pirate_hunt'
+    | 'alliance'
+    | 'conversion';
   readonly text: string;
 }
 
@@ -68,6 +76,8 @@ export interface DiplomacyState {
   /** Keyed by canonical sorted pair `${a}::${b}` where a < b. */
   readonly relations: Readonly<Record<string, FactionRelation>>;
   readonly playerRelations: Readonly<Record<string, PlayerFactionRelation>>;
+  /** Dynamic port sovereignty map (portId -> owning FactionId). */
+  readonly portOwners: Readonly<Record<string, FactionId>>;
   readonly letterOfMarque: LetterOfMarque | null;
   /** Active hoisted false flag faction ID (null = flying own neutral banner). */
   readonly falseFlagFactionId: FactionId | null;
@@ -523,6 +533,8 @@ export interface GameState {
     readonly shipsSunk: number;
     readonly privateersConverted: number;
     readonly bountyPaid: number;
+    readonly portsCaptured: number;
+    readonly blockadesBroken: number;
   };
   readonly recentLog: readonly LogMessage[];
   readonly nextLogId: number;
@@ -565,6 +577,10 @@ export const WORLD_CONSTANTS = {
   MARQUE_MIN_REP: 10,
   MARQUE_FEE: 350,
   PARDON_BASE_FEE: 260,
+  BLOCKADE_RUN_COST: 120,
+  SIEGE_ASSIST_COST: 450,
+  SIEGE_ASSIST_REP_BONUS: 14,
+  BLOCKADE_BREAK_REP_BONUS: 12,
   FALSE_FLAG_DETECT_RADIUS: 95,
   FALSE_FLAG_BASE_DETECT_CHANCE: 0.24,
   BATTLE_GRID_W: 9,
