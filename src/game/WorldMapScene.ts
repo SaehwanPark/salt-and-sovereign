@@ -5,15 +5,27 @@ import {
   computeRouteDistance,
   distance,
   dockAtPort,
+  findHostileEncounter,
   findNearestNavigablePoint,
   findPortNearPoint,
+  getVisibleNpcFleets,
   isShipBlocked,
   planSeaRoute,
   WORLD_CONSTANTS,
 } from '../core/index.ts';
-import type { GameState, PortDef, PortId, RoutePoint, ShipId, SpeedScale, StaticGameData } from '../core/index.ts';
+import type {
+  GameState,
+  NpcFleetId,
+  NpcFleetState,
+  PortDef,
+  PortId,
+  RoutePoint,
+  ShipId,
+  SpeedScale,
+  StaticGameData,
+} from '../core/index.ts';
 import { soundEngine } from '../audio/soundEngine.ts';
-import { buildMediterraneanMapCanvas, buildShipSpriteCanvas } from './mapTexture.ts';
+import { buildMediterraneanMapCanvas, buildNpcShipSpriteCanvas, buildShipSpriteCanvas } from './mapTexture.ts';
 
 export interface ActiveRouteSnapshot {
   readonly points: readonly RoutePoint[];
@@ -29,6 +41,7 @@ export interface SceneCallbacks {
   readonly onToast: (text: string, tone: 'info' | 'gold' | 'warning') => void;
   readonly onRouteChange?: (route: ActiveRouteSnapshot | null) => void;
   readonly onCameraFollowChange?: (following: boolean) => void;
+  readonly onEncounter?: (state: GameState, fleet: NpcFleetState) => void;
 }
 
 interface WindStreak {
@@ -81,10 +94,14 @@ export class WorldMapScene extends Phaser.Scene {
   private speedScale: SpeedScale = 1;
   private highlightedPortId: PortId | null = null;
   private titleMode = true;
+  private interactionPaused = false;
   private cameraFollowing = true;
 
   private shipSprite!: Phaser.GameObjects.Image;
   private activeShipTextureId: ShipId | null = null;
+  private npcSprites = new Map<NpcFleetId, Phaser.GameObjects.Image>();
+  private npcLabels = new Map<NpcFleetId, Phaser.GameObjects.Text>();
+  private hoverNpc: NpcFleetState | null = null;
   private fxGraphics!: Phaser.GameObjects.Graphics;
   private windGraphics!: Phaser.GameObjects.Graphics;
   private portRingGraphics!: Phaser.GameObjects.Graphics;
@@ -155,6 +172,10 @@ export class WorldMapScene extends Phaser.Scene {
       this.cameras.main.setZoom(this.lastCameraZoom);
       this.enableCameraFollow();
     }
+  }
+
+  public setInteractionPaused(paused: boolean): void {
+    this.interactionPaused = paused;
   }
 
   public setHighlightedPort(portId: PortId | null): void {
@@ -336,8 +357,38 @@ export class WorldMapScene extends Phaser.Scene {
     return null;
   }
 
+  private findNpcNearPoint(worldX: number, worldY: number): NpcFleetState | null {
+    const visible = getVisibleNpcFleets(
+      this.currentState.npcFleets,
+      this.currentState.ship.x,
+      this.currentState.ship.y,
+    );
+    let best: NpcFleetState | null = null;
+    let bestDist = 26;
+    for (const f of visible) {
+      const d = distance(worldX, worldY, f.x, f.y);
+      if (d <= bestDist) {
+        bestDist = d;
+        best = f;
+      }
+    }
+    return best;
+  }
+
   private handleChartClick(worldX: number, worldY: number): void {
     soundEngine.unlock();
+    const hitNpc = this.findNpcNearPoint(worldX, worldY);
+    if (hitNpc && this.currentState.status.kind === 'sailing') {
+      const d = distance(this.currentState.ship.x, this.currentState.ship.y, hitNpc.x, hitNpc.y);
+      if (d <= 85) {
+        this.clearRouteInternal();
+        soundEngine.play('alert');
+        this.callbacks.onEncounter?.(this.currentState, hitNpc);
+        return;
+      }
+      this.sailToPoint(hitNpc.x, hitNpc.y);
+      return;
+    }
     const hitPort = this.findPortAtLabelOrPoint(worldX, worldY);
     if (hitPort) {
       this.sailTowardPort(hitPort.id);
@@ -359,6 +410,10 @@ export class WorldMapScene extends Phaser.Scene {
     for (const ship of this.dataRef.ships) {
       const shipCanvas = buildShipSpriteCanvas(ship.id);
       this.textures.addCanvas(`ship_${ship.id}`, shipCanvas);
+    }
+    // Generate unified NPC fleet textures.
+    for (const kind of ['merchant', 'pirate', 'named_pirate'] as const) {
+      this.textures.addCanvas(`npc_${kind}`, buildNpcShipSpriteCanvas(kind));
     }
 
     // Wind streaks pool drifting across the Mediterranean.
@@ -481,8 +536,9 @@ export class WorldMapScene extends Phaser.Scene {
       this.hoverWorldPt = { x: worldPt.x, y: worldPt.y };
 
       if (this.currentState.status.kind === 'sailing' && !this.dragState?.isDragging) {
-        this.hoverPort = this.findPortAtLabelOrPoint(worldPt.x, worldPt.y);
-        if (this.hoverPort) {
+        this.hoverNpc = this.findNpcNearPoint(worldPt.x, worldPt.y);
+        this.hoverPort = this.hoverNpc ? null : this.findPortAtLabelOrPoint(worldPt.x, worldPt.y);
+        if (this.hoverPort || this.hoverNpc) {
           this.hoverLandBlocked = false;
           this.hoverSnappedPt = null;
           this.input.setDefaultCursor('pointer');
@@ -649,12 +705,14 @@ export class WorldMapScene extends Phaser.Scene {
         }
       }
 
-      const step = advanceSailingStep(this.currentState, this.dataRef, {
-        dtSeconds: dt,
-        speedScale: this.speedScale,
-        desiredHeadingRad,
-        throttle,
-      });
+      const step = this.interactionPaused
+        ? { state: this.currentState, dayAdvanced: false, collidedLand: false, rescuedToPortId: null, windSpeedFactor: 1 }
+        : advanceSailingStep(this.currentState, this.dataRef, {
+            dtSeconds: dt,
+            speedScale: this.speedScale,
+            desiredHeadingRad,
+            throttle,
+          });
 
       this.currentState = step.state;
       this.ensureShipTexture(this.currentState.ship.shipId);
@@ -670,6 +728,18 @@ export class WorldMapScene extends Phaser.Scene {
         this.clearRouteInternal();
         soundEngine.play('alert');
         this.callbacks.onRescue(step.state, step.rescuedToPortId);
+      } else if (!this.interactionPaused && this.speedScale > 0) {
+        const hostile = findHostileEncounter(
+          this.currentState.npcFleets,
+          this.currentState.ship.x,
+          this.currentState.ship.y,
+          this.currentState.day,
+        );
+        if (hostile) {
+          this.clearRouteInternal();
+          soundEngine.play('alert');
+          this.callbacks.onEncounter?.(this.currentState, hostile);
+        }
       }
 
       // Emit foam wake dots while moving.
@@ -703,8 +773,63 @@ export class WorldMapScene extends Phaser.Scene {
     this.drawWindStreaks(dt);
     this.drawRouteOverlay();
     this.drawPortMarkers();
+    this.syncNpcSprites();
     this.drawEffects(dt);
     this.updateHoverTooltip();
+  }
+
+  private syncNpcSprites(): void {
+    const visible = getVisibleNpcFleets(
+      this.currentState.npcFleets,
+      this.currentState.ship.x,
+      this.currentState.ship.y,
+    );
+    const activeIds = new Set<NpcFleetId>();
+
+    for (const f of visible) {
+      activeIds.add(f.id);
+      let sprite = this.npcSprites.get(f.id);
+      if (!sprite) {
+        sprite = this.add.image(f.x, f.y, `npc_${f.kind}`).setDepth(18);
+        this.npcSprites.set(f.id, sprite);
+      }
+      sprite.setPosition(f.x, f.y).setRotation(f.headingRad).setVisible(true);
+
+      let label = this.npcLabels.get(f.id);
+      const showLabel = f.kind === 'named_pirate' || this.hoverNpc?.id === f.id;
+      if (showLabel) {
+        if (!label) {
+          label = this.add
+            .text(f.x, f.y - 22, f.kind === 'named_pirate' ? `★ ${f.captainName}` : f.name, {
+              fontFamily: '"Noto Sans KR", sans-serif',
+              fontSize: '10px',
+              fontStyle: 'bold',
+              color: f.kind === 'merchant' ? '#a8f0ea' : f.kind === 'named_pirate' ? '#ffd97d' : '#ff9e9e',
+              stroke: '#0b1c2c',
+              strokeThickness: 3,
+            })
+            .setOrigin(0.5)
+            .setDepth(19);
+          this.npcLabels.set(f.id, label);
+        }
+        label.setPosition(f.x, f.y - 20).setVisible(true);
+      } else if (label) {
+        label.setVisible(false);
+      }
+    }
+
+    for (const [id, sprite] of this.npcSprites) {
+      if (!activeIds.has(id)) {
+        sprite.destroy();
+        this.npcSprites.delete(id);
+      }
+    }
+    for (const [id, label] of this.npcLabels) {
+      if (!activeIds.has(id)) {
+        label.destroy();
+        this.npcLabels.delete(id);
+      }
+    }
   }
 
   private drawWindStreaks(dt: number): void {
@@ -927,9 +1052,24 @@ export class WorldMapScene extends Phaser.Scene {
     if (
       this.titleMode ||
       this.dragState?.isDragging ||
-      this.currentState.status.kind !== 'sailing' ||
-      !this.hoverPort
+      this.currentState.status.kind !== 'sailing'
     ) {
+      this.hoverTooltip.setVisible(false);
+      return;
+    }
+
+    if (this.hoverNpc) {
+      const f = this.hoverNpc;
+      const d = distance(this.currentState.ship.x, this.currentState.ship.y, f.x, f.y);
+      const roleTag =
+        f.kind === 'merchant' ? '상선' : f.kind === 'named_pirate' ? '네임드 해적' : '해적';
+      const action = d <= 85 ? '클릭: 조우/교전' : '클릭: 추적 항해';
+      this.hoverTooltip.setText(`[${roleTag}] ${f.name} (${f.captainName}) — ${action}`);
+      this.hoverTooltip.setPosition(f.x, f.y - 28).setOrigin(0.5, 1).setVisible(true);
+      return;
+    }
+
+    if (!this.hoverPort) {
       this.hoverTooltip.setVisible(false);
       return;
     }

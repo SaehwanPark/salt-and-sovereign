@@ -43,9 +43,12 @@ export function LedgerTab({ state, data, portId, onHighlightPort, onSailToPort }
       {/* MVP Voyage progress */}
       <div className="parchment-card rounded-lg p-3.5 grid grid-cols-1 md:grid-cols-3 gap-3 text-xs tabular-nums">
         <div>
-          <div className="text-[#5d4b33] font-semibold">발견한 항구</div>
+          <div className="text-[#5d4b33] font-semibold">발견한 항구 · 전적</div>
           <div className="text-lg font-bold text-[#281e12] mt-0.5">
             {visitedCount} / {totalPorts}곳
+          </div>
+          <div className="text-[10px] text-[#6b5638] mt-0.5">
+            승리 {state.stats.battlesWon} · 나포 {state.stats.shipsCaptured} · 격침 {state.stats.shipsSunk}
           </div>
         </div>
         <div>

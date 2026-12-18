@@ -1,4 +1,4 @@
-import type { ShipId, StaticGameData } from '../core/index.ts';
+import type { NpcFleetKind, ShipId, StaticGameData } from '../core/index.ts';
 
 function tracePolygon(ctx: CanvasRenderingContext2D, points: readonly (readonly [number, number])[]): void {
   const first = points[0];
@@ -344,6 +344,81 @@ export function buildShipSpriteCanvas(shipId: ShipId): HTMLCanvasElement {
   ctx.lineTo(-hl * 1.15, -3);
   ctx.lineTo(-hl * 1.05, 0);
   ctx.lineTo(-hl * 1.15, 3);
+  ctx.closePath();
+  ctx.fill();
+
+  ctx.restore();
+  return canvas;
+}
+
+/**
+ * Generates unified top-down NPC fleet sprites (merchant, pirate, named pirate boss).
+ */
+export function buildNpcShipSpriteCanvas(kind: NpcFleetKind): HTMLCanvasElement {
+  const size = 44;
+  const canvas = document.createElement('canvas');
+  canvas.width = size;
+  canvas.height = size;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return canvas;
+
+  const palette: Readonly<
+    Record<NpcFleetKind, { hull: string; trim: string; sail: string; pennant: string; hl: number; hw: number; masts: number }>
+  > = {
+    merchant: { hull: '#5e4326', trim: '#2b7a78', sail: '#e6f2ef', pennant: '#3aa8a4', hl: 13, hw: 6, masts: 2 },
+    pirate: { hull: '#2b211e', trim: '#8a2323', sail: '#333138', pennant: '#d64545', hl: 13, hw: 5.5, masts: 2 },
+    named_pirate: { hull: '#1f1716', trim: '#d4a23c', sail: '#7a1c1c', pennant: '#f4c95d', hl: 16, hw: 6.8, masts: 3 },
+  };
+  const cfg = palette[kind];
+
+  ctx.save();
+  ctx.translate(size / 2, size / 2);
+
+  // Subtle drop shadow
+  ctx.fillStyle = 'rgba(0, 0, 0, 0.32)';
+  ctx.beginPath();
+  ctx.ellipse(2, 3, cfg.hl, cfg.hw, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Hull
+  ctx.fillStyle = cfg.hull;
+  ctx.strokeStyle = cfg.trim;
+  ctx.lineWidth = 1.6;
+  ctx.beginPath();
+  ctx.moveTo(cfg.hl + 2, 0);
+  ctx.quadraticCurveTo(cfg.hl * 0.4, cfg.hw, -cfg.hl * 0.78, cfg.hw * 0.85);
+  ctx.lineTo(-cfg.hl, cfg.hw * 0.45);
+  ctx.lineTo(-cfg.hl, -cfg.hw * 0.45);
+  ctx.lineTo(-cfg.hl * 0.78, -cfg.hw * 0.85);
+  ctx.quadraticCurveTo(cfg.hl * 0.4, -cfg.hw, cfg.hl + 2, 0);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+
+  // Sails
+  const positions = cfg.masts === 3 ? [-6, 1, 7.5] : [-3.5, 4.5];
+  for (let i = 0; i < positions.length; i++) {
+    const mx = positions[i]!;
+    const span = cfg.hw * (i === 1 ? 1.48 : 1.2);
+    ctx.fillStyle = cfg.sail;
+    ctx.strokeStyle = kind === 'named_pirate' ? '#e9c46a' : '#241c14';
+    ctx.lineWidth = 0.9;
+    ctx.beginPath();
+    ctx.moveTo(mx - 1, -span);
+    ctx.quadraticCurveTo(mx + 6, 0, mx - 1, span);
+    ctx.quadraticCurveTo(mx + 2, 0, mx - 1, -span);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+  }
+
+  // Pennant
+  ctx.fillStyle = cfg.pennant;
+  ctx.beginPath();
+  ctx.moveTo(-cfg.hl * 0.7, 0);
+  ctx.lineTo(-cfg.hl * 1.15, -3);
+  ctx.lineTo(-cfg.hl * 1.0, 0);
+  ctx.lineTo(-cfg.hl * 1.15, 3);
   ctx.closePath();
   ctx.fill();
 

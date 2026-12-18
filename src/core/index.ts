@@ -8,6 +8,8 @@ export * from './economy/events.ts';
 export * from './economy/market.ts';
 export * from './world/sailing.ts';
 export * from './world/navigation.ts';
+export * from './world/npcFleets.ts';
+export * from './combat/navalBattle.ts';
 export * from './fleet/cabins.ts';
 export * from './fleet/officers.ts';
 export * from './fleet/shipyard.ts';

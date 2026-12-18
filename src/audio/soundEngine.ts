@@ -1,4 +1,4 @@
-export type SfxKind = 'coin' | 'bell' | 'sail' | 'hammer' | 'bump' | 'alert' | 'click';
+export type SfxKind = 'coin' | 'bell' | 'sail' | 'hammer' | 'bump' | 'alert' | 'click' | 'cannon' | 'clash' | 'fanfare';
 
 class SoundEngine {
   private ctx: AudioContext | null = null;
@@ -122,6 +122,22 @@ class SoundEngine {
       }
       case 'click': {
         this.tone(ctx, now, 620, 480, 0.035, 'triangle', 0.03);
+        break;
+      }
+      case 'cannon': {
+        this.noiseBurst(ctx, now, 0.28, 190, 0.16);
+        this.tone(ctx, now, 110, 42, 0.24, 'sine', 0.14);
+        break;
+      }
+      case 'clash': {
+        this.noiseBurst(ctx, now, 0.14, 1400, 0.1);
+        this.tone(ctx, now, 520, 260, 0.12, 'sawtooth', 0.06);
+        break;
+      }
+      case 'fanfare': {
+        this.tone(ctx, now, 523, 523, 0.16, 'triangle', 0.09);
+        this.tone(ctx, now + 0.12, 659, 659, 0.18, 'triangle', 0.09);
+        this.tone(ctx, now + 0.24, 784, 784, 0.34, 'triangle', 0.11);
         break;
       }
     }

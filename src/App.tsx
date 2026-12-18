@@ -2,11 +2,14 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Phaser from 'phaser';
 import {
   adjustCrew,
+  applyBattleResolution,
   buyGood,
   buyShip,
   buySupplies,
   createInitialGameState,
+  createNavalBattle,
   dismissOfficer,
+  executeBattleAction,
   hireOfficer,
   loadStaticGameData,
   planSeaRoute,
@@ -14,10 +17,23 @@ import {
   repairShip,
   restAtPort,
   sellGood,
+  setNpcFleetCooldown,
   setSail,
   WORLD_CONSTANTS,
 } from './core/index.ts';
-import type { CabinAllocation, GameState, GoodId, OfficerId, PortId, ShipId, SpeedScale } from './core/index.ts';
+import type {
+  BattleAction,
+  BattleState,
+  CabinAllocation,
+  CaptureChoice,
+  GameState,
+  GoodId,
+  NpcFleetState,
+  OfficerId,
+  PortId,
+  ShipId,
+  SpeedScale,
+} from './core/index.ts';
 import { soundEngine } from './audio/soundEngine.ts';
 import { WorldMapScene } from './game/WorldMapScene.ts';
 import type { ActiveRouteSnapshot } from './game/WorldMapScene.ts';
@@ -28,6 +44,8 @@ import {
   saveToSlot,
 } from './storage/saveStorage.ts';
 import { VoyageHud } from './ui/hud/VoyageHud.tsx';
+import { BattleModal } from './ui/modals/BattleModal.tsx';
+import { EncounterModal } from './ui/modals/EncounterModal.tsx';
 import { HelpCreditsModal } from './ui/modals/HelpCreditsModal.tsx';
 import { SaveLoadModal } from './ui/modals/SaveLoadModal.tsx';
 import { TitleOverlay } from './ui/modals/TitleOverlay.tsx';
@@ -97,6 +115,8 @@ export function App() {
   const [muted, setMuted] = useState(false);
   const [showSaveModal, setShowSaveModal] = useState(false);
   const [showHelpModal, setShowHelpModal] = useState(false);
+  const [encounterFleet, setEncounterFleet] = useState<NpcFleetState | null>(null);
+  const [activeBattle, setActiveBattle] = useState<BattleState | null>(null);
   const [highlightedPortId, setHighlightedPortId] = useState<PortId | null>(null);
   const [activeRoute, setActiveRoute] = useState<ActiveRouteSnapshot | null>(null);
   const [cameraFollowing, setCameraFollowing] = useState(true);
@@ -161,6 +181,11 @@ export function App() {
         }
       },
       onCameraFollowChange: (following) => setCameraFollowing(following),
+      onEncounter: (s, fleet) => {
+        setGameState(s);
+        setEncounterFleet(fleet);
+        sceneRef.current?.setInteractionPaused(true);
+      },
     });
     sceneRef.current = scene;
 
@@ -475,8 +500,74 @@ export function App() {
     setMuted(soundEngine.toggleMute());
   };
 
+  const handleAvoidEncounter = () => {
+    if (!encounterFleet) return;
+    const next: GameState = {
+      ...gameState,
+      npcFleets: setNpcFleetCooldown(
+        gameState.npcFleets,
+        encounterFleet.id,
+        gameState.day + WORLD_CONSTANTS.NPC_COOLDOWN_DAYS,
+      ),
+    };
+    commitState(next);
+    setEncounterFleet(null);
+    sceneRef.current?.setInteractionPaused(false);
+    showToast(`${encounterFleet.name}과(와)의 교전을 회피했습니다.`, 'info');
+  };
+
+  const handleStartBattle = () => {
+    if (!encounterFleet) return;
+    soundEngine.play('alert');
+    setActiveBattle(createNavalBattle(gameState, data, encounterFleet));
+    setEncounterFleet(null);
+  };
+
+  const handleBattleAction = (action: BattleAction) => {
+    if (!activeBattle) return;
+    const res = executeBattleAction(activeBattle, action);
+    if (!res.ok) {
+      showToast('현재 위치에서 실행할 수 없는 행동입니다.', 'warning');
+      return;
+    }
+    const next = res.value;
+    if (action.type === 'broadside_port' || action.type === 'broadside_starboard') {
+      soundEngine.play('cannon');
+    } else if (action.type === 'board') {
+      soundEngine.play('clash');
+    } else if (action.type === 'turn_left' || action.type === 'turn_right' || action.type === 'move_forward') {
+      soundEngine.play('sail');
+    }
+    if (next.phase.kind === 'victory_sunk' || next.phase.kind === 'victory_captured') {
+      soundEngine.play('fanfare');
+    } else if (next.phase.kind === 'defeated') {
+      soundEngine.play('alert');
+    }
+    setActiveBattle(next);
+  };
+
+  const handleFinishBattle = (captureChoice?: CaptureChoice) => {
+    if (!activeBattle) return;
+    const res = applyBattleResolution(gameState, data, activeBattle, captureChoice);
+    if (!res.ok) {
+      showToast(res.error, 'warning');
+      return;
+    }
+    commitState(res.value);
+    setActiveBattle(null);
+    sceneRef.current?.setInteractionPaused(false);
+    if (res.value.status.kind === 'docked') {
+      setPortModalOpen(true);
+      setActiveTab('shipyard');
+    }
+    saveToSlot('auto', res.value);
+  };
+
   const handleLoadState = (nextState: GameState, msg: string) => {
     commitState(nextState);
+    setEncounterFleet(null);
+    setActiveBattle(null);
+    sceneRef.current?.setInteractionPaused(false);
     setPortModalOpen(nextState.status.kind === 'docked');
     setShowTitle(false);
     sceneRef.current?.setTitleMode(false);
@@ -651,6 +742,27 @@ export function App() {
         />
       )}
       {showHelpModal && <HelpCreditsModal onClose={() => setShowHelpModal(false)} />}
+
+      {/* NPC Encounter Modal */}
+      {encounterFleet && !activeBattle && (
+        <EncounterModal
+          state={gameState}
+          data={data}
+          fleet={encounterFleet}
+          onEngage={handleStartBattle}
+          onAvoid={handleAvoidEncounter}
+        />
+      )}
+
+      {/* Turn-Based Tactical Naval Battle Modal */}
+      {activeBattle && (
+        <BattleModal
+          battle={activeBattle}
+          data={data}
+          onAction={handleBattleAction}
+          onFinish={handleFinishBattle}
+        />
+      )}
 
       {/* Subtle indicator when ?playtest=1 mode is active */}
       {playtestConfig.enabled && (
