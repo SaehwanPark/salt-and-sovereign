@@ -1,6 +1,7 @@
 import {
   findBestLedgerRoutes,
   getPortPriceQuote,
+  getQuoteContextForState,
   getShipTradeInValue,
   WORLD_CONSTANTS,
 } from '../../core/index.ts';
@@ -23,12 +24,13 @@ export function LedgerTab({ state, data, portId, onHighlightPort, onSailToPort }
   const currentShip = data.shipsById.get(state.ship.shipId);
   const shipTradeIn = currentShip ? getShipTradeInValue(currentShip, state.ship.hull) : 0;
   const portMarket = state.markets[portId];
+  const quoteCtx = getQuoteContextForState(state, data, portId);
   let cargoValue = 0;
   for (const [gid, lot] of Object.entries(state.ship.cargo)) {
     if (lot.quantity <= 0) continue;
     const entry = portMarket?.[gid];
     cargoValue += entry
-      ? getPortPriceQuote(entry, gid as GoodId).sellPrice * lot.quantity
+      ? getPortPriceQuote(entry, gid as GoodId, quoteCtx).sellPrice * lot.quantity
       : Math.round(lot.avgBuyPrice * lot.quantity);
   }
   const netWorth = state.ducats + cargoValue + shipTradeIn;

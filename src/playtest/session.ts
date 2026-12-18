@@ -33,6 +33,7 @@ import type {
   GameState,
   GoodId,
   PortId,
+  PriceCause,
   RoutePoint,
   ShipId,
   StaticGameData,
@@ -519,7 +520,7 @@ export class PlaytestSession {
             readonly sellPrice: number;
             readonly stock: number;
             readonly targetStock: number;
-            readonly cause: 'origin' | 'shortage' | 'surplus' | 'high_demand' | 'normal';
+            readonly cause: PriceCause;
             readonly isOrigin: boolean;
           }
         > = {};

@@ -2,6 +2,7 @@ import regionsJson from '../../data/regions.json';
 import goodsJson from '../../data/goods.json';
 import shipsJson from '../../data/ships.json';
 import portsJson from '../../data/ports.json';
+import officersJson from '../../data/officers.json';
 import waypointsJson from '../../data/waypoints.json';
 import geometryJson from '../../data/worldGeometry.json';
 import type { StaticGameData } from '../types.ts';
@@ -16,6 +17,7 @@ export function loadStaticGameData(): StaticGameData {
     goods: goodsJson,
     ships: shipsJson,
     ports: portsJson,
+    officers: officersJson,
     waypoints: waypointsJson,
     geometry: geometryJson,
   });

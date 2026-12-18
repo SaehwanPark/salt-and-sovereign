@@ -1,9 +1,12 @@
+import { useEffect, useState } from 'react';
 import {
+  getCabinRefitCost,
+  getEffectiveShipStats,
   getRepairQuote,
   getShipTradeInValue,
   getUsedCargo,
 } from '../../core/index.ts';
-import type { GameState, PortId, ShipId, StaticGameData } from '../../core/index.ts';
+import type { CabinAllocation, GameState, PortId, ShipId, StaticGameData } from '../../core/index.ts';
 import { HammerIcon, ShipIcon } from '../components/Icons.tsx';
 
 interface ShipyardTabProps {
@@ -12,6 +15,7 @@ interface ShipyardTabProps {
   readonly portId: PortId;
   readonly onRepair: (points?: number) => void;
   readonly onBuyShip: (shipId: ShipId) => void;
+  readonly onRefitCabins: (cabins: CabinAllocation) => void;
 }
 
 function DeltaTag({ delta }: { readonly delta: number }) {
@@ -29,14 +33,37 @@ function DeltaTag({ delta }: { readonly delta: number }) {
   );
 }
 
-export function ShipyardTab({ state, data, portId, onRepair, onBuyShip }: ShipyardTabProps) {
+export function ShipyardTab({ state, data, portId, onRepair, onBuyShip, onRefitCabins }: ShipyardTabProps) {
   const port = data.portsById.get(portId);
   const currentShip = data.shipsById.get(state.ship.shipId);
+  const [draftCabins, setDraftCabins] = useState<CabinAllocation>(state.ship.cabins);
+
+  useEffect(() => {
+    setDraftCabins(state.ship.cabins);
+  }, [state.ship.shipId, state.ship.cabins]);
+
   if (!port || !currentShip) return null;
 
   const repairQuote = getRepairQuote(state, data);
   const tradeInValue = getShipTradeInValue(currentShip, state.ship.hull);
   const usedCargo = getUsedCargo(state.ship.cargo, data);
+  const currentStats = getEffectiveShipStats(currentShip, state.ship.cabins);
+  const draftStats = getEffectiveShipStats(currentShip, draftCabins);
+  const refitCost = getCabinRefitCost(state.ship.cabins, draftCabins);
+  const cabinsChanged = refitCost > 0;
+  const draftCargoBlocked = usedCargo > draftStats.maxCargo;
+  const draftCrewBlocked = state.ship.crew > draftStats.maxCrew;
+  const canApplyCabins =
+    cabinsChanged && !draftCargoBlocked && !draftCrewBlocked && state.ducats >= refitCost;
+
+  const adjustSlot = (from: keyof CabinAllocation, to: keyof CabinAllocation) => {
+    if (draftCabins[from] <= 0) return;
+    setDraftCabins({
+      ...draftCabins,
+      [from]: draftCabins[from] - 1,
+      [to]: draftCabins[to] + 1,
+    });
+  };
   const hullPct = Math.round((state.ship.hull / currentShip.maxHull) * 100);
   const canAffordFullRepair = state.ducats >= repairQuote.fullCost && repairQuote.missingHull > 0;
   const affordablePartial = Math.min(
@@ -63,7 +90,9 @@ export function ShipyardTab({ state, data, portId, onRepair, onBuyShip }: Shipya
             </div>
             <div className="text-xs text-[#5d4b33] flex flex-wrap gap-x-4 gap-y-0.5 mt-1 tabular-nums">
               <span>내구도 {Math.round(state.ship.hull)}/{currentShip.maxHull} ({hullPct}%)</span>
-              <span>적재 {usedCargo}/{currentShip.maxCargo}</span>
+              <span>적재 {usedCargo}/{currentStats.maxCargo}</span>
+              <span>포문 {currentStats.cannons}문</span>
+              <span>최대선원 {currentStats.maxCrew}명</span>
               <span>항속 {currentShip.speed}</span>
               <span>보상 판매가 <strong className="text-[#281e12]">{tradeInValue.toLocaleString()}</strong></span>
             </div>
@@ -99,6 +128,84 @@ export function ShipyardTab({ state, data, portId, onRepair, onBuyShip }: Shipya
             </>
           )}
         </div>
+      </div>
+
+      {/* Cabin Customization Panel */}
+      <div className="parchment-card rounded-lg p-3 text-xs">
+        <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
+          <div>
+            <h4 className="font-serif-kr font-bold text-sm text-[#281e12]">
+              선실 개조 <span className="text-[11px] font-normal text-[#5d4b33]">(총 {currentShip.cabinSlots}칸 재배분)</span>
+            </h4>
+          </div>
+          <div className="flex items-center gap-2 tabular-nums">
+            <span className="text-[11px] text-[#5d4b33]">
+              적재 <strong>{draftStats.maxCargo}</strong> · 포문 <strong>{draftStats.cannons}</strong> · 선원한도 <strong>{draftStats.maxCrew}</strong>
+            </span>
+            {cabinsChanged && (
+              <button
+                type="button"
+                onClick={() => setDraftCabins(state.ship.cabins)}
+                className="navy-btn px-2 py-1 rounded text-[10px] font-bold cursor-pointer"
+              >
+                초기화
+              </button>
+            )}
+            <button
+              type="button"
+              disabled={!canApplyCabins}
+              onClick={() => onRefitCabins(draftCabins)}
+              className="brass-btn px-2.5 py-1 rounded text-[11px] font-bold cursor-pointer"
+              title={
+                draftCargoBlocked
+                  ? '현재 화물이 새 화물칸 용량을 초과합니다'
+                  : draftCrewBlocked
+                    ? '현재 선원이 새 선원실 정원을 초과합니다'
+                    : undefined
+              }
+            >
+              {cabinsChanged ? `개조 적용 (${refitCost.toLocaleString()})` : '변경 없음'}
+            </button>
+          </div>
+        </div>
+        <div className="grid grid-cols-3 gap-2 tabular-nums">
+          <div className="rounded bg-[#fffaf0]/60 border border-[#8a6d3b]/25 p-2 flex items-center justify-between">
+            <div>
+              <div className="font-bold text-[#281e12]">화물칸 {draftCabins.cargo}</div>
+              <div className="text-[10px] text-[#6b5638]">+10 적재/칸</div>
+            </div>
+            <div className="flex gap-1">
+              <button type="button" onClick={() => adjustSlot('cargo', 'guns')} className="navy-btn px-1.5 py-0.5 rounded text-[10px] cursor-pointer" title="포갑판으로 이동">→포</button>
+              <button type="button" onClick={() => adjustSlot('cargo', 'quarters')} className="navy-btn px-1.5 py-0.5 rounded text-[10px] cursor-pointer" title="선원실로 이동">→원</button>
+            </div>
+          </div>
+          <div className="rounded bg-[#fffaf0]/60 border border-[#8a6d3b]/25 p-2 flex items-center justify-between">
+            <div>
+              <div className="font-bold text-[#281e12]">포갑판 {draftCabins.guns}</div>
+              <div className="text-[10px] text-[#6b5638]">+2 포문/칸</div>
+            </div>
+            <div className="flex gap-1">
+              <button type="button" onClick={() => adjustSlot('guns', 'cargo')} className="navy-btn px-1.5 py-0.5 rounded text-[10px] cursor-pointer" title="화물칸으로 이동">→화</button>
+              <button type="button" onClick={() => adjustSlot('guns', 'quarters')} className="navy-btn px-1.5 py-0.5 rounded text-[10px] cursor-pointer" title="선원실로 이동">→원</button>
+            </div>
+          </div>
+          <div className="rounded bg-[#fffaf0]/60 border border-[#8a6d3b]/25 p-2 flex items-center justify-between">
+            <div>
+              <div className="font-bold text-[#281e12]">선원실 {draftCabins.quarters}</div>
+              <div className="text-[10px] text-[#6b5638]">+4 선원/칸</div>
+            </div>
+            <div className="flex gap-1">
+              <button type="button" onClick={() => adjustSlot('quarters', 'cargo')} className="navy-btn px-1.5 py-0.5 rounded text-[10px] cursor-pointer" title="화물칸으로 이동">→화</button>
+              <button type="button" onClick={() => adjustSlot('quarters', 'guns')} className="navy-btn px-1.5 py-0.5 rounded text-[10px] cursor-pointer" title="포갑판으로 이동">→포</button>
+            </div>
+          </div>
+        </div>
+        {(draftCargoBlocked || draftCrewBlocked) && (
+          <p className="text-[10px] text-[#9b2c2c] font-bold mt-1.5">
+            {draftCargoBlocked ? `적재 화물(${usedCargo})이 새 용량(${draftStats.maxCargo})을 초과합니다. ` : ''}
+            {draftCrewBlocked ? `현재 선원(${state.ship.crew}명)이 새 정원(${draftStats.maxCrew}명)을 초과합니다.` : ''}
+          </p>
+        )}
       </div>
 
       {/* Shipyard catalog */}

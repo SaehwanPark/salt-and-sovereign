@@ -1,4 +1,7 @@
 import { createInitialMarkets, recordPortLedger } from './economy/market.ts';
+import { advanceWorldEventsOneDay } from './economy/events.ts';
+import { getDefaultCabins } from './fleet/cabins.ts';
+import { rollTavernOffers } from './fleet/officers.ts';
 import type { GameState, PortId, ShipId, StaticGameData } from './types.ts';
 
 export interface NewGameOptions {
@@ -25,16 +28,33 @@ export function createInitialGameState(
     throw new Error('Cannot create game state without at least one ship.');
   }
 
+  const seed = (options.seed ?? 14920803) >>> 0;
+  const tavernRoll = rollTavernOffers(data, seed, []);
+  const eventSeed = advanceWorldEventsOneDay(
+    {
+      worldEvents: [],
+      rumors: [],
+      rngState: tavernRoll.rngState,
+      nextEventId: 1,
+      nextRumorId: 1,
+      day: 1,
+    },
+    data,
+  );
+
   const markets = createInitialMarkets(data);
   const startMarket = markets[startPort.id];
   const initialLedger = startMarket
-    ? recordPortLedger({}, startPort.id, 1, startMarket)
+    ? recordPortLedger({}, startPort.id, 1, startMarket, eventSeed.worldEvents)
     : {};
 
   const startRegion = data.regionsById.get(startPort.regionId);
+  const startLogText = eventSeed.spawnedEvent
+    ? `${startPort.name}에서 항해를 시작합니다. [소식] ${eventSeed.spawnedEvent.description}`
+    : `${startPort.name} 항구에서 첫 항해를 준비합니다. 교역소와 주점 소문을 확인하세요.`;
 
   return {
-    rngState: (options.seed ?? 14920803) >>> 0,
+    rngState: eventSeed.rngState,
     day: 1,
     dayProgress: 0,
     ducats: 1500,
@@ -48,6 +68,7 @@ export function createInitialGameState(
       morale: 92,
       food: 24,
       water: 28,
+      cabins: getDefaultCabins(starterShip),
       cargo: {},
     },
     wind: {
@@ -58,6 +79,13 @@ export function createInitialGameState(
     },
     markets,
     ledger: initialLedger,
+    worldEvents: eventSeed.worldEvents,
+    rumors: eventSeed.rumors,
+    hiredOfficerIds: [],
+    tavernOffersByPort: tavernRoll.offers,
+    tavernRefreshDay: 1,
+    nextEventId: eventSeed.nextEventId,
+    nextRumorId: eventSeed.nextRumorId,
     status: {
       kind: 'docked',
       portId: startPort.id,
@@ -73,7 +101,7 @@ export function createInitialGameState(
       {
         id: 1,
         day: 1,
-        text: `${startPort.name} 항구에서 첫 항해를 준비합니다. 교역소에서 특산물을 실어 시세 차익을 노리세요.`,
+        text: startLogText,
         tone: 'gold',
       },
     ],

@@ -1,5 +1,6 @@
 import {
   getDaysOfSupplies,
+  getEffectiveShipStats,
   getSupplyConsumptionPerDay,
   WORLD_CONSTANTS,
 } from '../../core/index.ts';
@@ -24,6 +25,7 @@ export function SuppliesTab({
   const shipDef = data.shipsById.get(state.ship.shipId);
   if (!shipDef) return null;
 
+  const effectiveStats = getEffectiveShipStats(shipDef, state.ship.cabins);
   const days = getDaysOfSupplies(state, data);
   const usage = getSupplyConsumptionPerDay(state, data);
   const food10Days = Math.max(5, Math.ceil(usage.foodPerDay * 10));
@@ -143,7 +145,7 @@ export function SuppliesTab({
           </div>
           <div className="mt-2.5 flex items-baseline justify-between tabular-nums">
             <div className="text-2xl font-bold text-[#281e12]">
-              {state.ship.crew} <span className="text-xs font-normal text-[#5d4b33]">/ {shipDef.maxCrew}명</span>
+              {state.ship.crew} <span className="text-xs font-normal text-[#5d4b33]">/ {effectiveStats.maxCrew}명</span>
             </div>
             <div className="text-xs text-[#5d4b33]">최소 필요 {shipDef.minCrew}명</div>
           </div>
@@ -163,7 +165,7 @@ export function SuppliesTab({
           <button
             type="button"
             disabled={
-              state.ship.crew >= shipDef.maxCrew ||
+              state.ship.crew >= effectiveStats.maxCrew ||
               state.ducats < WORLD_CONSTANTS.CREW_HIRE_COST
             }
             onClick={() => onAdjustCrew(1)}
@@ -174,7 +176,7 @@ export function SuppliesTab({
           <button
             type="button"
             disabled={
-              state.ship.crew + 3 > shipDef.maxCrew ||
+              state.ship.crew + 3 > effectiveStats.maxCrew ||
               state.ducats < WORLD_CONSTANTS.CREW_HIRE_COST * 3
             }
             onClick={() => onAdjustCrew(3)}

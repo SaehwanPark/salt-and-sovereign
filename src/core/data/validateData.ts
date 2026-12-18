@@ -4,6 +4,10 @@ import type {
   GoodDef,
   GoodId,
   LandPolygon,
+  OfficerBonuses,
+  OfficerDef,
+  OfficerId,
+  OfficerRole,
   Point2D,
   PortDef,
   PortId,
@@ -89,6 +93,10 @@ function parseShip(raw: unknown, index: number): Result<ShipDef, string> {
   if (!isPositiveNumber(raw.maxCrew) || raw.maxCrew < raw.minCrew) {
     return err(`ships[${index}].maxCrew must be >= minCrew`);
   }
+  const baseCannons = raw.baseCannons === undefined ? 4 : raw.baseCannons;
+  if (!isPositiveNumber(baseCannons)) return err(`ships[${index}].baseCannons must be > 0`);
+  const cabinSlots = raw.cabinSlots === undefined ? 6 : raw.cabinSlots;
+  if (!isPositiveNumber(cabinSlots)) return err(`ships[${index}].cabinSlots must be > 0`);
   if (!isPositiveNumber(raw.foodPerDay)) return err(`ships[${index}].foodPerDay must be > 0`);
   if (!isPositiveNumber(raw.repairCostPerHull)) {
     return err(`ships[${index}].repairCostPerHull must be > 0`);
@@ -107,6 +115,8 @@ function parseShip(raw: unknown, index: number): Result<ShipDef, string> {
     windEfficiency: raw.windEfficiency,
     minCrew: raw.minCrew,
     maxCrew: raw.maxCrew,
+    baseCannons,
+    cabinSlots,
     foodPerDay: raw.foodPerDay,
     repairCostPerHull: raw.repairCostPerHull,
     description: raw.description,
@@ -416,11 +426,82 @@ function parseWaypoints(
   return ok({ nodes, edges });
 }
 
+const VALID_OFFICER_ROLES = new Set<string>(['navigator', 'quartermaster', 'gunner', 'boatswain']);
+
+function parseOfficer(
+  raw: unknown,
+  index: number,
+  portIds: ReadonlySet<string>,
+): Result<OfficerDef, string> {
+  if (!isRecord(raw)) return err(`officers[${index}] must be an object`);
+  if (!isNonEmptyString(raw.id)) return err(`officers[${index}].id is invalid`);
+  if (!isNonEmptyString(raw.name)) return err(`officers[${index}].name is invalid`);
+  if (!isNonEmptyString(raw.englishName)) return err(`officers[${index}].englishName is invalid`);
+  if (typeof raw.role !== 'string' || !VALID_OFFICER_ROLES.has(raw.role)) {
+    return err(`officers[${index}].role is invalid`);
+  }
+  if (!isNonEmptyString(raw.origin)) return err(`officers[${index}].origin is invalid`);
+  if (typeof raw.isHistorical !== 'boolean') {
+    return err(`officers[${index}].isHistorical must be boolean`);
+  }
+  if (!isPositiveNumber(raw.hireCost)) return err(`officers[${index}].hireCost must be > 0`);
+  if (!Array.isArray(raw.preferredPortIds)) {
+    return err(`officers[${index}].preferredPortIds must be an array`);
+  }
+  const preferredPortIds: PortId[] = [];
+  for (const pid of raw.preferredPortIds) {
+    if (typeof pid !== 'string' || !portIds.has(pid)) {
+      return err(`officers[${index}].preferredPortIds references unknown portId: ${String(pid)}`);
+    }
+    preferredPortIds.push(pid as PortId);
+  }
+  if (!isNonEmptyString(raw.portraitInitials)) {
+    return err(`officers[${index}].portraitInitials is invalid`);
+  }
+  if (!isNonEmptyString(raw.portraitTone)) {
+    return err(`officers[${index}].portraitTone is invalid`);
+  }
+  if (typeof raw.description !== 'string') return err(`officers[${index}].description is invalid`);
+  if (!isRecord(raw.bonuses)) return err(`officers[${index}].bonuses must be an object`);
+
+  const b = raw.bonuses;
+  const numOpt = (key: string): number | undefined => {
+    const v = b[key];
+    return typeof v === 'number' && Number.isFinite(v) && v >= 0 ? v : undefined;
+  };
+  const bonuses: OfficerBonuses = {
+    ...(numOpt('speedPct') !== undefined ? { speedPct: numOpt('speedPct')! } : {}),
+    ...(numOpt('windEffPct') !== undefined ? { windEffPct: numOpt('windEffPct')! } : {}),
+    ...(numOpt('supplySavePct') !== undefined ? { supplySavePct: numOpt('supplySavePct')! } : {}),
+    ...(numOpt('buyDiscountPct') !== undefined ? { buyDiscountPct: numOpt('buyDiscountPct')! } : {}),
+    ...(numOpt('sellBonusPct') !== undefined ? { sellBonusPct: numOpt('sellBonusPct')! } : {}),
+    ...(numOpt('cannonDamagePct') !== undefined ? { cannonDamagePct: numOpt('cannonDamagePct')! } : {}),
+    ...(numOpt('boardingPowerPct') !== undefined ? { boardingPowerPct: numOpt('boardingPowerPct')! } : {}),
+    ...(numOpt('fleeBonusPct') !== undefined ? { fleeBonusPct: numOpt('fleeBonusPct')! } : {}),
+  };
+
+  return ok({
+    id: raw.id as OfficerId,
+    name: raw.name,
+    englishName: raw.englishName,
+    role: raw.role as OfficerRole,
+    origin: raw.origin,
+    isHistorical: raw.isHistorical,
+    hireCost: raw.hireCost,
+    preferredPortIds,
+    portraitInitials: raw.portraitInitials,
+    portraitTone: raw.portraitTone,
+    description: raw.description,
+    bonuses,
+  });
+}
+
 export function validateStaticGameData(input: {
   regions?: unknown;
   goods: unknown;
   ships: unknown;
   ports: unknown;
+  officers?: unknown;
   waypoints: unknown;
   geometry: unknown;
 }): Result<StaticGameData, string> {
@@ -500,6 +581,23 @@ export function validateStaticGameData(input: {
     portIdStrings.add(parsed.value.id);
   }
 
+  const officers: OfficerDef[] = [];
+  const officersById = new Map<OfficerId, OfficerDef>();
+  if (input.officers !== undefined) {
+    if (!Array.isArray(input.officers)) {
+      return err('officers must be an array when provided');
+    }
+    for (let i = 0; i < input.officers.length; i++) {
+      const parsed = parseOfficer(input.officers[i], i, portIdStrings);
+      if (!parsed.ok) return parsed;
+      if (officersById.has(parsed.value.id)) {
+        return err(`Duplicate officerId: ${parsed.value.id}`);
+      }
+      officers.push(parsed.value);
+      officersById.set(parsed.value.id, parsed.value);
+    }
+  }
+
   const wpResult = parseWaypoints(input.waypoints, portIdStrings, geometry);
   if (!wpResult.ok) return wpResult;
 
@@ -512,6 +610,8 @@ export function validateStaticGameData(input: {
     shipsById,
     ports,
     portsById,
+    officers,
+    officersById,
     waypoints: wpResult.value,
     geometry,
   });

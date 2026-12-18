@@ -2,15 +2,20 @@ import { useMemo, useState } from 'react';
 import {
   findBestLedgerRoutes,
   getAvailableCargo,
+  getEffectiveShipStats,
   getMaxBuyQuantity,
   getPortPriceQuote,
+  getQuoteContextForState,
+  getSeasonInfo,
   getUsedCargo,
+  isEventActiveOnDay,
   quoteBulkBuy,
   quoteBulkSell,
 } from '../../core/index.ts';
 import type { GameState, GoodId, PortId, StaticGameData } from '../../core/index.ts';
 import { GoodGlyph } from '../components/Icons.tsx';
 import { Sparkline } from '../components/Sparkline.tsx';
+import { PriceChartModal } from '../modals/PriceChartModal.tsx';
 
 interface TradeTabProps {
   readonly state: GameState;
@@ -25,12 +30,21 @@ type SortKey = 'name' | 'buy' | 'stock' | 'owned';
 export function TradeTab({ state, data, portId, onBuy, onSell }: TradeTabProps) {
   const [batchSize, setBatchSize] = useState<1 | 5 | 10 | 'max'>(5);
   const [sortKey, setSortKey] = useState<SortKey>('name');
+  const [chartGoodId, setChartGoodId] = useState<GoodId | null>(null);
 
   const portMarket = state.markets[portId];
   const shipDef = data.shipsById.get(state.ship.shipId);
   const usedCargo = getUsedCargo(state.ship.cargo, data);
   const availableCargo = getAvailableCargo(state, data);
-  const maxCargo = shipDef?.maxCargo ?? 0;
+  const maxCargo = shipDef ? getEffectiveShipStats(shipDef, state.ship.cabins).maxCargo : 0;
+  const quoteCtx = useMemo(
+    () => getQuoteContextForState(state, data, portId),
+    [data, portId, state],
+  );
+  const season = getSeasonInfo(state.day);
+  const localEvents = state.worldEvents.filter(
+    (ev) => ev.portId === portId && isEventActiveOnDay(ev, state.day),
+  );
 
   const bestRouteByGood = useMemo(() => {
     const map = new Map<string, { portName: string; sellThere: number; unitProfit: number }>();
@@ -53,17 +67,17 @@ export function TradeTab({ state, data, portId, onBuy, onSell }: TradeTabProps) 
       .map((good) => {
         const entry = portMarket[good.id];
         if (!entry) return null;
-        const quote = getPortPriceQuote(entry, good.id);
+        const quote = getPortPriceQuote(entry, good.id, quoteCtx);
         const ownedLot = state.ship.cargo[good.id];
         const ownedQty = ownedLot?.quantity ?? 0;
         const maxBuy = getMaxBuyQuantity(state, data, portId, good.id);
         const buyQty = batchSize === 'max' ? maxBuy : Math.min(batchSize, maxBuy);
         const sellQty = batchSize === 'max' ? ownedQty : Math.min(batchSize, ownedQty);
-        const buyCost = buyQty > 0 ? quoteBulkBuy(entry, buyQty) : 0;
+        const buyCost = buyQty > 0 ? quoteBulkBuy(entry, buyQty, good.id, quoteCtx) : 0;
         const avgUnitBuy = buyQty > 0 ? buyCost / buyQty : quote.buyPrice;
         const slippagePct =
           buyQty > 1 ? Math.round(((avgUnitBuy - quote.buyPrice) / quote.buyPrice) * 100) : 0;
-        const sellPayout = sellQty > 0 ? quoteBulkSell(entry, sellQty) : 0;
+        const sellPayout = sellQty > 0 ? quoteBulkSell(entry, sellQty, good.id, quoteCtx) : 0;
         const estProfit =
           ownedLot && sellQty > 0
             ? sellPayout - Math.round(ownedLot.avgBuyPrice * sellQty)
@@ -98,13 +112,17 @@ export function TradeTab({ state, data, portId, onBuy, onSell }: TradeTabProps) 
           return a.good.basePrice - b.good.basePrice;
       }
     });
-  }, [batchSize, bestRouteByGood, data, portId, portMarket, sortKey, state]);
+  }, [batchSize, bestRouteByGood, data, portId, portMarket, quoteCtx, sortKey, state]);
 
   const causeBadgeClass: Readonly<Record<string, string>> = {
     origin: 'bg-[#246b42]/15 text-[#1f5c38] border-[#246b42]/30',
     surplus: 'bg-[#2d6a85]/15 text-[#1d5169] border-[#2d6a85]/30',
     shortage: 'bg-[#9b2c2c]/15 text-[#852323] border-[#9b2c2c]/30',
     high_demand: 'bg-[#b3741e]/15 text-[#87530f] border-[#b3741e]/30',
+    season_high: 'bg-[#8f3f24]/15 text-[#7a3118] border-[#8f3f24]/30',
+    season_low: 'bg-[#1e6a5d]/15 text-[#145247] border-[#1e6a5d]/30',
+    event_surge: 'bg-[#a61c1c]/20 text-[#7d1111] border-[#a61c1c]/40 font-bold',
+    event_drop: 'bg-[#1d6f42]/20 text-[#124d2c] border-[#1d6f42]/40 font-bold',
     normal: 'bg-[#6b5638]/10 text-[#5d4b33] border-[#6b5638]/25',
   };
 
@@ -143,6 +161,16 @@ export function TradeTab({ state, data, portId, onBuy, onSell }: TradeTabProps) 
           ))}
         </div>
       </div>
+
+      {/* Active port event & season strip */}
+      {localEvents.length > 0 && (
+        <div className="rounded-lg px-3 py-1.5 bg-[#9b2c2c]/10 border border-[#9b2c2c]/30 text-[11px] text-[#5c1616] flex flex-wrap items-center gap-2">
+          <span className="font-bold">[{season.name}] 항구 사건:</span>
+          {localEvents.map((ev) => (
+            <span key={ev.id}>{ev.description}</span>
+          ))}
+        </div>
+      )}
 
       {/* Market table */}
       <div className="parchment-card rounded-lg overflow-auto nautical-scroll flex-1 min-h-0">
@@ -212,6 +240,7 @@ export function TradeTab({ state, data, portId, onBuy, onSell }: TradeTabProps) 
                   </td>
                   <td className="py-2 px-2">
                     <span
+                      title={r.quote.causeDetail}
                       className={`inline-block px-1.5 py-0.5 rounded border text-[10px] font-semibold whitespace-nowrap ${
                         causeBadgeClass[r.quote.cause] ?? causeBadgeClass.normal
                       }`}
@@ -223,9 +252,14 @@ export function TradeTab({ state, data, portId, onBuy, onSell }: TradeTabProps) 
                     {r.quote.stock}
                   </td>
                   <td className="py-2 px-2 text-center">
-                    <div className="flex justify-center">
+                    <button
+                      type="button"
+                      onClick={() => setChartGoodId(r.good.id)}
+                      className="inline-flex justify-center rounded px-1 py-0.5 hover:bg-[#c89f52]/20 cursor-pointer transition"
+                      title="클릭하여 상세 시세 추이 및 수식 분해 보기"
+                    >
                       <Sparkline history={r.entry.history} width={62} height={22} />
-                    </div>
+                    </button>
                   </td>
                   <td className="py-2 px-2 text-right tabular-nums font-bold text-[#281e12]">
                     {r.quote.buyPrice.toLocaleString()}
@@ -291,8 +325,18 @@ export function TradeTab({ state, data, portId, onBuy, onSell }: TradeTabProps) 
       </div>
 
       <p className="text-[11px] text-[#5d4b33] px-1">
-        ※ 대량 매매 시 단가가 재고 변화에 따라 한계 계산되며, 같은 항구에서 즉시 되팔아 차익을 얻을 수 없습니다. 원산지 특산품을 수요지로 운송하세요.
+        ※ 계절({season.name})·재해·재고와 재무관 보너스가 반영됩니다. <strong>추이 그래프</strong>를 클릭하면 시세 결정 수식과 상세 차트를 볼 수 있습니다.
       </p>
+
+      {chartGoodId && (
+        <PriceChartModal
+          state={state}
+          data={data}
+          portId={portId}
+          goodId={chartGoodId}
+          onClose={() => setChartGoodId(null)}
+        />
+      )}
     </div>
   );
 }

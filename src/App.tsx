@@ -6,15 +6,18 @@ import {
   buyShip,
   buySupplies,
   createInitialGameState,
+  dismissOfficer,
+  hireOfficer,
   loadStaticGameData,
   planSeaRoute,
+  refitCabins,
   repairShip,
   restAtPort,
   sellGood,
   setSail,
   WORLD_CONSTANTS,
 } from './core/index.ts';
-import type { GameState, GoodId, PortId, ShipId, SpeedScale } from './core/index.ts';
+import type { CabinAllocation, GameState, GoodId, OfficerId, PortId, ShipId, SpeedScale } from './core/index.ts';
 import { soundEngine } from './audio/soundEngine.ts';
 import { WorldMapScene } from './game/WorldMapScene.ts';
 import type { ActiveRouteSnapshot } from './game/WorldMapScene.ts';
@@ -53,6 +56,12 @@ const ERROR_MESSAGES: Readonly<Record<string, string>> = {
   CREW_OUT_OF_RANGE: '선박의 허용 선원 인원을 벗어납니다.',
   NO_SUPPLIES: '식량과 식수가 부족해 출항할 수 없습니다. 보급 탭에서 채워주세요.',
   ALREADY_FULL_HULL: '이미 선체가 완벽한 상태입니다.',
+  ROSTER_FULL: '고용 가능한 항해사 정원(3명)이 가득 찼습니다.',
+  ALREADY_HIRED: '이미 승선 중인 항해사입니다.',
+  NOT_IN_TAVERN: '현재 이 항구 주점에 없는 인물입니다.',
+  CARGO_EXCEEDS_CAPACITY: '현재 화물이 새 화물칸 용량을 초과합니다.',
+  CREW_EXCEEDS_CAPACITY: '현재 선원이 새 선원실 정원을 초과합니다.',
+  INVALID_SLOTS: '선실 총 슬롯 수가 일치하지 않습니다.',
 };
 
 export function App() {
@@ -329,7 +338,7 @@ export function App() {
   };
 
   const handleRest = () => {
-    const res = restAtPort(gameState);
+    const res = restAtPort(gameState, data);
     if (!res.ok) {
       showToast(ERROR_MESSAGES[res.error] ?? res.error, 'warning');
       return;
@@ -337,6 +346,39 @@ export function App() {
     soundEngine.play('bell');
     commitState(res.value.state);
     showToast('하루 휴식으로 선원 사기가 회복되었습니다.', 'info');
+  };
+
+  const handleHireOfficer = (officerId: OfficerId) => {
+    const res = hireOfficer(gameState, data, officerId);
+    if (!res.ok) {
+      showToast(ERROR_MESSAGES[res.error] ?? res.error, 'warning');
+      return;
+    }
+    soundEngine.play('coin');
+    commitState(res.value.state);
+    showToast(`${res.value.officer.name} 항해사를 영입했습니다!`, 'gold');
+  };
+
+  const handleDismissOfficer = (officerId: OfficerId) => {
+    const res = dismissOfficer(gameState, data, officerId);
+    if (!res.ok) {
+      showToast(ERROR_MESSAGES[res.error] ?? res.error, 'warning');
+      return;
+    }
+    soundEngine.play('click');
+    commitState(res.value);
+    showToast('항해사와의 계약을 종료했습니다.', 'info');
+  };
+
+  const handleRefitCabins = (cabins: CabinAllocation) => {
+    const res = refitCabins(gameState, data, cabins);
+    if (!res.ok) {
+      showToast(ERROR_MESSAGES[res.error] ?? res.error, 'warning');
+      return;
+    }
+    soundEngine.play('hammer');
+    commitState(res.value.state);
+    showToast(`선실 개조 완료 (-${res.value.cost.toLocaleString()} 두카트)`, 'info');
   };
 
   const handleSetSail = () => {
@@ -586,9 +628,12 @@ export function App() {
           onSell={handleSell}
           onRepair={handleRepair}
           onBuyShip={handleBuyShip}
+          onRefitCabins={handleRefitCabins}
           onBuySupply={handleBuySupply}
           onAdjustCrew={handleAdjustCrew}
           onRest={handleRest}
+          onHireOfficer={handleHireOfficer}
+          onDismissOfficer={handleDismissOfficer}
           onHighlightPort={handleHighlightPort}
           onSailToPort={handleSailToPortFromLedger}
           onPeekMap={() => setPortModalOpen(false)}

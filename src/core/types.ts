@@ -3,6 +3,84 @@ export type GoodId = string & { readonly __brand: 'GoodId' };
 export type ShipId = string & { readonly __brand: 'ShipId' };
 export type WaypointId = string & { readonly __brand: 'WaypointId' };
 export type RegionId = string & { readonly __brand: 'RegionId' };
+export type OfficerId = string & { readonly __brand: 'OfficerId' };
+
+export type SeasonId = 'spring' | 'summer' | 'autumn' | 'winter';
+
+export interface SeasonInfo {
+  readonly id: SeasonId;
+  readonly name: string;
+  readonly englishName: string;
+  readonly dayInSeason: number;
+  readonly year: number;
+}
+
+export type WorldEventKind =
+  | 'drought'
+  | 'storm'
+  | 'plague'
+  | 'bumper_harvest'
+  | 'festival';
+
+export interface WorldEvent {
+  readonly id: number;
+  readonly kind: WorldEventKind;
+  readonly portId: PortId;
+  readonly goodIds: readonly GoodId[];
+  readonly priceMultiplier: number;
+  readonly label: string;
+  readonly description: string;
+  readonly startDay: number;
+  readonly durationDays: number;
+}
+
+export type RumorKind = 'event' | 'shortage' | 'opportunity' | 'season';
+
+export interface TavernRumor {
+  readonly id: number;
+  readonly day: number;
+  readonly portId: PortId;
+  readonly kind: RumorKind;
+  readonly title: string;
+  readonly text: string;
+  readonly targetPortId?: PortId;
+  readonly goodId?: GoodId;
+  readonly tone: 'info' | 'gold' | 'warning';
+}
+
+export type OfficerRole = 'navigator' | 'quartermaster' | 'gunner' | 'boatswain';
+
+export interface OfficerBonuses {
+  readonly speedPct?: number;
+  readonly windEffPct?: number;
+  readonly supplySavePct?: number;
+  readonly buyDiscountPct?: number;
+  readonly sellBonusPct?: number;
+  readonly cannonDamagePct?: number;
+  readonly boardingPowerPct?: number;
+  readonly fleeBonusPct?: number;
+}
+
+export interface OfficerDef {
+  readonly id: OfficerId;
+  readonly name: string;
+  readonly englishName: string;
+  readonly role: OfficerRole;
+  readonly origin: string;
+  readonly isHistorical: boolean;
+  readonly hireCost: number;
+  readonly preferredPortIds: readonly PortId[];
+  readonly portraitInitials: string;
+  readonly portraitTone: string;
+  readonly description: string;
+  readonly bonuses: OfficerBonuses;
+}
+
+export interface CabinAllocation {
+  readonly cargo: number;
+  readonly guns: number;
+  readonly quarters: number;
+}
 
 export type Result<T, E> =
   | { readonly ok: true; readonly value: T }
@@ -41,6 +119,8 @@ export interface ShipDef {
   readonly windEfficiency: number;
   readonly minCrew: number;
   readonly maxCrew: number;
+  readonly baseCannons: number;
+  readonly cabinSlots: number;
   readonly foodPerDay: number;
   readonly repairCostPerHull: number;
   readonly description: string;
@@ -138,6 +218,8 @@ export interface StaticGameData {
   readonly shipsById: ReadonlyMap<ShipId, ShipDef>;
   readonly ports: readonly PortDef[];
   readonly portsById: ReadonlyMap<PortId, PortDef>;
+  readonly officers: readonly OfficerDef[];
+  readonly officersById: ReadonlyMap<OfficerId, OfficerDef>;
   readonly waypoints: WaypointGraph;
   readonly geometry: WorldGeometry;
 }
@@ -147,7 +229,16 @@ export interface PriceModifiers {
   readonly event?: number;
 }
 
-export type PriceCause = 'origin' | 'shortage' | 'surplus' | 'high_demand' | 'normal';
+export type PriceCause =
+  | 'origin'
+  | 'shortage'
+  | 'surplus'
+  | 'high_demand'
+  | 'season_high'
+  | 'season_low'
+  | 'event_surge'
+  | 'event_drop'
+  | 'normal';
 
 export interface PriceSnapshot {
   readonly day: number;
@@ -172,10 +263,13 @@ export interface PriceQuote {
   readonly stock: number;
   readonly targetStock: number;
   readonly stockMultiplier: number;
+  readonly seasonMultiplier: number;
+  readonly eventMultiplier: number;
   readonly trend: 'up' | 'down' | 'flat';
   readonly deltaPercent: number;
   readonly cause: PriceCause;
   readonly causeLabel: string;
+  readonly causeDetail?: string;
   readonly isOrigin: boolean;
 }
 
@@ -205,6 +299,7 @@ export interface PlayerShipState {
   readonly morale: number;
   readonly food: number;
   readonly water: number;
+  readonly cabins: CabinAllocation;
   readonly cargo: Readonly<Record<string, CargoLot>>;
 }
 
@@ -233,6 +328,13 @@ export interface GameState {
   readonly wind: WindState;
   readonly markets: Readonly<Record<string, Readonly<Record<string, MarketEntry>>>>;
   readonly ledger: Readonly<Record<string, LedgerEntry>>;
+  readonly worldEvents: readonly WorldEvent[];
+  readonly rumors: readonly TavernRumor[];
+  readonly hiredOfficerIds: readonly OfficerId[];
+  readonly tavernOffersByPort: Readonly<Record<string, readonly OfficerId[]>>;
+  readonly tavernRefreshDay: number;
+  readonly nextEventId: number;
+  readonly nextRumorId: number;
   readonly status: VoyageStatus;
   readonly stats: {
     readonly distanceSailed: number;
@@ -246,15 +348,30 @@ export interface GameState {
 }
 
 export const WORLD_CONSTANTS = {
-  APP_VERSION: '0.3.0',
-  SCHEMA_VERSION: 1,
+  APP_VERSION: '0.4.0',
+  SCHEMA_VERSION: 2,
   GOAL_SHIP_ID: 'galleon' as ShipId,
   DAYS_PER_SECOND_AT_1X: 0.35,
   DOCK_RADIUS: 42,
   SHIP_COLLISION_RADIUS: 5,
   NAV_CLEARANCE_RADIUS: 9,
+  SEASON_LENGTH_DAYS: 30,
   MIN_STOCK_MULTIPLIER: 0.68,
   MAX_STOCK_MULTIPLIER: 1.65,
+  MIN_SEASON_MULTIPLIER: 0.85,
+  MAX_SEASON_MULTIPLIER: 1.22,
+  MIN_EVENT_MULTIPLIER: 0.65,
+  MAX_EVENT_MULTIPLIER: 1.55,
+  FINAL_MIN_MULTIPLIER: 0.55,
+  FINAL_MAX_MULTIPLIER: 2.15,
+  MAX_ACTIVE_EVENTS: 4,
+  MAX_RUMORS: 10,
+  MAX_HIRED_OFFICERS: 3,
+  TAVERN_REFRESH_DAYS: 15,
+  CABIN_CARGO_PER_SLOT: 10,
+  CABIN_GUNS_PER_SLOT: 2,
+  CABIN_CREW_PER_SLOT: 4,
+  CABIN_REFIT_COST_PER_SLOT: 120,
   STOCK_ELASTICITY: 0.25,
   BUY_SPREAD: 1.02,
   SELL_SPREAD: 0.97,
