@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 import {
+  findBestLedgerRoutes,
   getAvailableCargo,
   getMaxBuyQuantity,
   getPortPriceQuote,
@@ -31,6 +32,21 @@ export function TradeTab({ state, data, portId, onBuy, onSell }: TradeTabProps) 
   const availableCargo = getAvailableCargo(state, data);
   const maxCargo = shipDef?.maxCargo ?? 0;
 
+  const bestRouteByGood = useMemo(() => {
+    const map = new Map<string, { portName: string; sellThere: number; unitProfit: number }>();
+    for (const op of findBestLedgerRoutes(state, data, portId, 24)) {
+      if (map.has(op.goodId)) continue;
+      const target = data.portsById.get(op.targetPortId);
+      if (!target) continue;
+      map.set(op.goodId, {
+        portName: target.name,
+        sellThere: op.sellThere,
+        unitProfit: op.unitProfit,
+      });
+    }
+    return map;
+  }, [data, portId, state]);
+
   const rows = useMemo(() => {
     if (!portMarket) return [];
     const list = data.goods
@@ -44,6 +60,9 @@ export function TradeTab({ state, data, portId, onBuy, onSell }: TradeTabProps) 
         const buyQty = batchSize === 'max' ? maxBuy : Math.min(batchSize, maxBuy);
         const sellQty = batchSize === 'max' ? ownedQty : Math.min(batchSize, ownedQty);
         const buyCost = buyQty > 0 ? quoteBulkBuy(entry, buyQty) : 0;
+        const avgUnitBuy = buyQty > 0 ? buyCost / buyQty : quote.buyPrice;
+        const slippagePct =
+          buyQty > 1 ? Math.round(((avgUnitBuy - quote.buyPrice) / quote.buyPrice) * 100) : 0;
         const sellPayout = sellQty > 0 ? quoteBulkSell(entry, sellQty) : 0;
         const estProfit =
           ownedLot && sellQty > 0
@@ -58,8 +77,11 @@ export function TradeTab({ state, data, portId, onBuy, onSell }: TradeTabProps) 
           buyQty,
           sellQty,
           buyCost,
+          avgUnitBuy,
+          slippagePct,
           sellPayout,
           estProfit,
+          ledgerTip: bestRouteByGood.get(good.id) ?? null,
         };
       })
       .filter((r): r is NonNullable<typeof r> => r !== null);
@@ -76,7 +98,7 @@ export function TradeTab({ state, data, portId, onBuy, onSell }: TradeTabProps) 
           return a.good.basePrice - b.good.basePrice;
       }
     });
-  }, [batchSize, data, portId, portMarket, sortKey, state]);
+  }, [batchSize, bestRouteByGood, data, portId, portMarket, sortKey, state]);
 
   const causeBadgeClass: Readonly<Record<string, string>> = {
     origin: 'bg-[#246b42]/15 text-[#1f5c38] border-[#246b42]/30',
@@ -179,6 +201,11 @@ export function TradeTab({ state, data, portId, onBuy, onSell }: TradeTabProps) 
                         </div>
                         <div className="text-[10px] text-[#6d593f]">
                           기준 {r.quote.basePrice} 두카트
+                          {r.ledgerTip && (
+                            <span className="ml-1.5 text-[#1f5c38] font-semibold">
+                              · → {r.ledgerTip.portName} (+{r.ledgerTip.unitProfit})
+                            </span>
+                          )}
                         </div>
                       </div>
                     </div>
@@ -227,12 +254,17 @@ export function TradeTab({ state, data, portId, onBuy, onSell }: TradeTabProps) 
                         onClick={() => onBuy(r.good.id, r.buyQty)}
                         title={
                           r.buyQty > 0
-                            ? `${r.buyQty}단위 매입 (총 ${r.buyCost.toLocaleString()} 두카트)`
+                            ? `${r.buyQty}단위 매입 (총 ${r.buyCost.toLocaleString()} / 평균 ${Math.round(r.avgUnitBuy)}${
+                                r.slippagePct >= 3 ? ` · 대량할증 +${r.slippagePct}%` : ''
+                              })`
                             : '재고·화물칸·두카트가 부족합니다'
                         }
                         className="navy-btn px-2 py-1 rounded text-[11px] font-bold cursor-pointer tabular-nums min-w-[74px]"
                       >
                         매입 {r.buyQty > 0 ? `${r.buyQty}` : ''}
+                        {r.slippagePct >= 5 && (
+                          <span className="ml-0.5 text-[9px] text-[#ffd6a5]">+{r.slippagePct}%</span>
+                        )}
                       </button>
                       <button
                         type="button"

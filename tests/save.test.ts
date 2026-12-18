@@ -45,4 +45,21 @@ describe('versioned save/load schema', () => {
     };
     expect(parseSaveJson(JSON.stringify(badShip), data).ok).toBe(false);
   });
+
+  it('backfills missing port or good market entries for future regional expansions', () => {
+    const start = createInitialGameState(data);
+    const serialized = JSON.parse(serializeSave(start, '2026-12-18T12:00:00Z')) as {
+      state: { markets: Record<string, Record<string, unknown>> };
+    };
+    delete serialized.state.markets.alexandria;
+    if (serialized.state.markets.lisbon) {
+      delete serialized.state.markets.lisbon.spices;
+    }
+
+    const loaded = parseSaveJson(JSON.stringify(serialized), data);
+    expect(loaded.ok).toBe(true);
+    if (!loaded.ok) return;
+    expect(loaded.value.state.markets.alexandria?.spices?.stock).toBeGreaterThan(0);
+    expect(loaded.value.state.markets.lisbon?.spices?.stock).toBeGreaterThan(0);
+  });
 });

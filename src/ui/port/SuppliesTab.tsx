@@ -209,12 +209,12 @@ export function SuppliesTab({
         <div>
           <button
             type="button"
-            disabled={state.ducats < restCost || state.ship.morale >= 100}
+            disabled={state.ducats < restCost}
             onClick={onRest}
             className="brass-btn w-full py-2 rounded text-xs font-bold cursor-pointer tabular-nums"
           >
             {state.ship.morale >= 100
-              ? '선원 사기가 최고치입니다'
+              ? `시세 회복 대기 · 하루 경과 (-${restCost.toLocaleString()} 두카트)`
               : `하루 휴식하기 (-${restCost.toLocaleString()} 두카트)`}
           </button>
         </div>

@@ -8,6 +8,7 @@ import type {
   MarketEntry,
   PortId,
   PriceCause,
+  PriceModifiers,
   PriceQuote,
   Result,
   StaticGameData,
@@ -33,8 +34,8 @@ export function getMaxStock(targetStock: number): number {
 export function computeStockMultiplier(stock: number, targetStock: number): number {
   const safeTarget = Math.max(1, targetStock);
   const ratio = clamp(stock, 0, getMaxStock(safeTarget)) / safeTarget;
-  // Smooth inverse curve: ratio 0.25 -> ~1.58, ratio 1.0 -> 1.0, ratio 1.8 -> ~0.72.
-  const raw = Math.pow(Math.max(0.18, ratio), -0.38);
+  // Smooth inverse curve damped for playable bulk trading while keeping mean reversion meaningful.
+  const raw = Math.pow(Math.max(0.2, ratio), -WORLD_CONSTANTS.STOCK_ELASTICITY);
   return clamp(
     raw,
     WORLD_CONSTANTS.MIN_STOCK_MULTIPLIER,
@@ -42,14 +43,21 @@ export function computeStockMultiplier(stock: number, targetStock: number): numb
   );
 }
 
+/**
+ * Dynamic price formula: P_final = P_base * M_stock * M_season * M_event.
+ * Season and event multipliers default to 1.0 in Phase 1 MVP.
+ */
 export function computeUnitPrices(
   basePrice: number,
   stock: number,
   targetStock: number,
+  modifiers?: PriceModifiers,
 ): { readonly buyPrice: number; readonly sellPrice: number; readonly stockMultiplier: number } {
   const safeBase = Math.max(1, basePrice);
   const stockMultiplier = computeStockMultiplier(stock, targetStock);
-  const mid = safeBase * stockMultiplier;
+  const seasonMul = modifiers?.season ?? 1;
+  const eventMul = modifiers?.event ?? 1;
+  const mid = safeBase * stockMultiplier * seasonMul * eventMul;
   const buyPrice = Math.max(2, Math.round(mid * WORLD_CONSTANTS.BUY_SPREAD));
   const rawSell = Math.round(mid * WORLD_CONSTANTS.SELL_SPREAD);
   const sellPrice = Math.max(1, Math.min(buyPrice - 1, rawSell));
@@ -388,11 +396,41 @@ export interface RouteOpportunity {
   readonly buyHere: number;
   readonly sellThere: number;
   readonly unitProfit: number;
+  readonly estimatedUnits: number;
+  readonly estimatedTotalProfit: number;
+  readonly profitPer100px: number;
   readonly distancePx: number;
   readonly lastSeenDay: number;
+  readonly staleDays: number;
 }
 
-/** Suggests best known trade routes from current port based on recorded ledger prices. */
+/**
+ * Estimates marginal sell payout using recorded ledger snapshot and target port's typical stock,
+ * so bulk slippage is accurately reflected in recommended trade routes.
+ */
+function estimateLedgerBulkPayout(
+  targetEntry: LedgerEntry['goods'][string],
+  goodBasePrice: number,
+  targetMultiplier: number,
+  targetStock: number,
+  qty: number,
+): number {
+  const estBasePrice = Math.max(2, Math.round(goodBasePrice * targetMultiplier));
+  const fakeEntry: MarketEntry = {
+    stock: targetEntry.stock,
+    targetStock,
+    basePrice: estBasePrice,
+    isOrigin: targetEntry.cause === 'origin',
+    history: [],
+  };
+  return quoteBulkSell(fakeEntry, qty);
+}
+
+/**
+ * Suggests best known trade routes from current port based on recorded ledger prices.
+ * Accounts for bulk-trade slippage using the ship's actual cargo/cash capacity so players
+ * are never misled into negative-margin ping-pong trades.
+ */
 export function findBestLedgerRoutes(
   state: GameState,
   data: StaticGameData,
@@ -403,32 +441,59 @@ export function findBestLedgerRoutes(
   const fromMarket = state.markets[fromPortId];
   if (!fromPort || !fromMarket) return [];
 
+  const shipDef = data.shipsById.get(state.ship.shipId);
+  const cargoBudget = Math.max(1, shipDef?.maxCargo ?? 45);
   const opportunities: RouteOpportunity[] = [];
+
   for (const good of data.goods) {
     const entry = fromMarket[good.id];
     if (!entry || entry.stock <= 0) continue;
     const { buyPrice } = computeUnitPrices(entry.basePrice, entry.stock, entry.targetStock);
+    const maxBySpace = Math.floor(cargoBudget / Math.max(1, good.unitWeight));
+    const maxAffordable = getMaxBuyQuantity(state, data, fromPortId, good.id);
+    const lotQty = Math.min(entry.stock, maxAffordable > 0 ? maxAffordable : Math.min(10, maxBySpace));
+    if (lotQty <= 0) continue;
+
+    const bulkBuyCost = quoteBulkBuy(entry, lotQty);
 
     for (const [otherId, ledgerEntry] of Object.entries(state.ledger)) {
       if (otherId === fromPortId) continue;
       const targetPort = data.portsById.get(otherId as PortId);
       const quote = ledgerEntry.goods[good.id];
-      if (!targetPort || !quote) continue;
+      const targetCfg = targetPort?.market[good.id];
+      if (!targetPort || !quote || !targetCfg) continue;
+
       const unitProfit = quote.sellPrice - buyPrice;
       if (unitProfit <= 2) continue;
+
+      const bulkSellPayout = estimateLedgerBulkPayout(
+        quote,
+        good.basePrice,
+        targetCfg.priceMultiplier,
+        targetCfg.targetStock,
+        lotQty,
+      );
+      const estimatedTotalProfit = bulkSellPayout - bulkBuyCost;
+      if (estimatedTotalProfit <= 0) continue;
+
+      const distancePx = Math.max(1, Math.round(distance(fromPort.x, fromPort.y, targetPort.x, targetPort.y)));
       opportunities.push({
         goodId: good.id,
         targetPortId: otherId as PortId,
         buyHere: buyPrice,
         sellThere: quote.sellPrice,
-        unitProfit,
-        distancePx: Math.round(distance(fromPort.x, fromPort.y, targetPort.x, targetPort.y)),
+        unitProfit: Math.round(estimatedTotalProfit / lotQty),
+        estimatedUnits: lotQty,
+        estimatedTotalProfit,
+        profitPer100px: Math.round((estimatedTotalProfit / distancePx) * 100),
+        distancePx,
         lastSeenDay: ledgerEntry.lastVisitedDay,
+        staleDays: Math.max(0, state.day - ledgerEntry.lastVisitedDay),
       });
     }
   }
 
   return opportunities
-    .sort((a, b) => b.unitProfit - a.unitProfit)
+    .sort((a, b) => b.estimatedTotalProfit - a.estimatedTotalProfit)
     .slice(0, limit);
 }

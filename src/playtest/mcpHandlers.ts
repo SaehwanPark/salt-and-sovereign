@@ -8,7 +8,7 @@ import type {
 
 export const MCP_PROTOCOL_VERSION = '2024-11-05';
 export const MCP_SERVER_NAME = 'salt-and-sovereign-playtest';
-export const MCP_SERVER_VERSION = '0.2.1';
+export const MCP_SERVER_VERSION = '0.3.0';
 
 export interface JsonRpcRequest {
   readonly jsonrpc: '2.0';

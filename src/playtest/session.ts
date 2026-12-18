@@ -1,6 +1,7 @@
 import {
   WORLD_CONSTANTS,
   adjustCrew,
+  advanceRouteGuidance,
   advanceSailingStep,
   buyGood,
   buyShip,
@@ -271,7 +272,7 @@ export class PlaytestSession {
   public observe(): PlaytestObservation {
     const s = this.state;
     const shipDef = this.data.shipsById.get(s.ship.shipId);
-    const galleonDef = this.data.shipsById.get('galleon' as ShipId);
+    const galleonDef = this.data.shipsById.get(WORLD_CONSTANTS.GOAL_SHIP_ID);
     const galleonPrice = galleonDef?.price ?? 12000;
     const netWorth = this.estimateNetWorth();
     const { foodDays, waterDays } = getDaysOfSupplies(s, this.data);
@@ -375,8 +376,12 @@ export class PlaytestSession {
         buyHere: op.buyHere,
         sellThere: op.sellThere,
         unitProfit: op.unitProfit,
+        estimatedUnits: op.estimatedUnits,
+        estimatedTotalProfit: op.estimatedTotalProfit,
+        profitPer100px: op.profitPer100px,
         distancePx: op.distancePx,
         lastSeenDay: op.lastSeenDay,
+        staleDays: op.staleDays,
       }));
     }
 
@@ -541,6 +546,9 @@ export class PlaytestSession {
   public buy(goodId: GoodId, quantity: number | 'max'): PlaytestActionOutcome {
     if (this.state.status.kind !== 'docked') {
       return this.fail('trade_buy', 'NOT_DOCKED', '항구에 정박 중일 때만 매입할 수 있습니다.');
+    }
+    if (quantity !== 'max' && (!Number.isFinite(quantity) || Math.floor(quantity) <= 0)) {
+      return this.fail('trade_buy', 'INVALID_QUANTITY', '매입 수량은 1 이상이어야 합니다.');
     }
     const qty =
       quantity === 'max'
@@ -1016,45 +1024,34 @@ export class PlaytestSession {
       let throttle = options.manualThrottle ?? (headingRad !== null ? 1 : 0);
 
       if (headingRad === null && this.activeRoute && this.activeRoute.points.length > 0) {
-        let nextPt = this.activeRoute.points[0];
-        while (
-          nextPt &&
-          this.activeRoute.points.length > 1 &&
-          distance(this.state.ship.x, this.state.ship.y, nextPt.x, nextPt.y) <=
-            WAYPOINT_ARRIVAL_RADIUS
-        ) {
-          this.activeRoute.points.shift();
-          nextPt = this.activeRoute.points[0];
-        }
-
-        if (nextPt) {
-          const distToPt = distance(this.state.ship.x, this.state.ship.y, nextPt.x, nextPt.y);
-          if (this.activeRoute.targetPortId) {
-            const targetPort = this.data.portsById.get(this.activeRoute.targetPortId);
-            if (
-              targetPort &&
-              distance(this.state.ship.x, this.state.ship.y, targetPort.x, targetPort.y) <=
-                WORLD_CONSTANTS.DOCK_RADIUS
-            ) {
-              const dockRes = dockAtPort(this.state, this.data, this.activeRoute.targetPortId);
-              if (dockRes.ok) {
-                arrivedPortId = this.activeRoute.targetPortId;
-                this.state = dockRes.value;
-                this.activeRoute = null;
-                this.telemetry.voyagesCompleted++;
-                this.trackVisitedPort(arrivedPortId);
-                this.recordDucatSnapshot(`dock:${arrivedPortId}`);
-                stopReason = 'arrived';
-                break;
-              }
-            }
-          } else if (distToPt <= WAYPOINT_ARRIVAL_RADIUS && this.activeRoute.points.length === 1) {
+        const guidance = advanceRouteGuidance(
+          this.state.ship.x,
+          this.state.ship.y,
+          this.activeRoute.points,
+          this.activeRoute.targetPortId,
+          this.data,
+          { intermediateRadius: WAYPOINT_ARRIVAL_RADIUS },
+        );
+        if (guidance.arrivedPortId) {
+          const dockRes = dockAtPort(this.state, this.data, guidance.arrivedPortId);
+          if (dockRes.ok) {
+            arrivedPortId = guidance.arrivedPortId;
+            this.state = dockRes.value;
             this.activeRoute = null;
+            this.telemetry.voyagesCompleted++;
+            this.trackVisitedPort(arrivedPortId);
+            this.recordDucatSnapshot(`dock:${arrivedPortId}`);
             stopReason = 'arrived';
             break;
           }
-          headingRad = Math.atan2(nextPt.y - this.state.ship.y, nextPt.x - this.state.ship.x);
-          throttle = 1;
+        } else if (guidance.reachedOpenPoint) {
+          this.activeRoute = null;
+          stopReason = 'arrived';
+          break;
+        } else {
+          this.activeRoute.points = guidance.nextPoints;
+          headingRad = guidance.desiredHeadingRad;
+          throttle = guidance.throttle;
         }
       }
 

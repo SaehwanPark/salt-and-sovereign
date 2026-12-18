@@ -73,7 +73,7 @@
     {
       "id": "sea_gibraltar_e",
       "x": 262,
-      "y": 586
+      "y": 588
     },
     {
       "id": "sea_alboran",
@@ -113,7 +113,7 @@
     {
       "id": "sea_sardinia_s",
       "x": 770,
-      "y": 505
+      "y": 488
     },
     {
       "id": "sea_sicily_w",
@@ -122,8 +122,8 @@
     },
     {
       "id": "sea_sicily_s",
-      "x": 1005,
-      "y": 562
+      "x": 1032,
+      "y": 570
     },
     {
       "id": "sea_ionian",
@@ -159,6 +159,11 @@
       "id": "sea_alicante",
       "x": 486,
       "y": 478
+    },
+    {
+      "id": "sea_tunis_n",
+      "x": 856,
+      "y": 494
     }
   ],
   "edges": [
@@ -236,7 +241,15 @@
     },
     {
       "from": "sea_sardinia_s",
+      "to": "sea_tunis_n"
+    },
+    {
+      "from": "sea_tunis_n",
       "to": "wp_tunis"
+    },
+    {
+      "from": "sea_tunis_n",
+      "to": "sea_sicily_w"
     },
     {
       "from": "sea_sardinia_s",

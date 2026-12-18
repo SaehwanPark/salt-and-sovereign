@@ -101,8 +101,12 @@ export interface RouteOpportunityView {
   readonly buyHere: number;
   readonly sellThere: number;
   readonly unitProfit: number;
+  readonly estimatedUnits: number;
+  readonly estimatedTotalProfit: number;
+  readonly profitPer100px: number;
   readonly distancePx: number;
   readonly lastSeenDay: number;
+  readonly staleDays: number;
 }
 
 export interface PlaytestObservation {

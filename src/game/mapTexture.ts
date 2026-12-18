@@ -127,17 +127,23 @@ export function buildMediterraneanMapCanvas(data: StaticGameData): HTMLCanvasEle
 
   drawCompassRose(ctx, roseX, roseY, 64);
 
-  // Subtle historical sea names
+  // Sea & land labels loaded from data/regions.json so new regions render cleanly without code edits.
   ctx.save();
-  ctx.font = '600 italic 19px "Cinzel", serif';
-  ctx.fillStyle = 'rgba(202, 224, 232, 0.16)';
   ctx.textAlign = 'center';
-  ctx.fillText('MARE MEDITERRANEUM', 1125, 670);
-  ctx.font = '600 13px "Cinzel", serif';
-  ctx.fillText('ATLANTIC', 78, 700);
-  ctx.fillText('ADRIATIC', 1052, 185);
-  ctx.fillText('AEGEAN', 1352, 465);
-  ctx.fillText('TYRRHENIAN', 862, 345);
+  for (const region of data.regions) {
+    for (const lbl of region.mapLabels) {
+      const size = lbl.size ?? (lbl.kind === 'sea' ? 13 : 16);
+      if (lbl.kind === 'sea') {
+        ctx.font =
+          size >= 18 ? `600 italic ${size}px "Cinzel", serif` : `600 ${size}px "Cinzel", serif`;
+        ctx.fillStyle = size >= 18 ? 'rgba(202, 224, 232, 0.16)' : 'rgba(202, 224, 232, 0.16)';
+      } else {
+        ctx.font = `700 ${size}px Georgia, "Times New Roman", serif`;
+        ctx.fillStyle = 'rgba(84, 62, 34, 0.48)';
+      }
+      ctx.fillText(lbl.text, lbl.x, lbl.y);
+    }
+  }
   ctx.restore();
 
   // 3. Multi-layered coastal shallow water halo (turquoise shelf)
@@ -217,20 +223,6 @@ export function buildMediterraneanMapCanvas(data: StaticGameData): HTMLCanvasEle
     ctx.lineWidth = 0.9;
     ctx.stroke();
   }
-
-  // Regional cartographic labels (classical Latin/serif so canvas never renders missing CJK glyphs before webfont load)
-  ctx.save();
-  ctx.font = '700 16px Georgia, "Times New Roman", serif';
-  ctx.fillStyle = 'rgba(84, 62, 34, 0.48)';
-  ctx.textAlign = 'center';
-  ctx.fillText('HISPANIA · IBERIA', 278, 316);
-  ctx.fillText('GALLIA', 636, 114);
-  ctx.fillText('ITALIA', 958, 255);
-  ctx.fillText('ILLYRICUM', 1245, 186);
-  ctx.fillText('ANATOLIA', 1580, 318);
-  ctx.fillText('AFRICA SEPTENTRIONALIS', 575, 742);
-  ctx.fillText('AEGYPTUS', 1620, 912);
-  ctx.restore();
 
   // 7. Dashed maritime shipping lanes from waypoints.json
   const nodesById = new Map(data.waypoints.nodes.map((n) => [n.id, n]));

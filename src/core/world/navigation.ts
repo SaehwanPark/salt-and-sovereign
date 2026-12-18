@@ -24,8 +24,10 @@ export interface SeaRoute {
 export type RoutePlanError = 'LAND_BLOCKED' | 'NO_ROUTE';
 
 const DEFAULT_CLEARANCE = WORLD_CONSTANTS.SHIP_COLLISION_RADIUS;
-const LINE_SAMPLE_SPACING = 8;
+const PREFERRED_NAV_CLEARANCE = WORLD_CONSTANTS.NAV_CLEARANCE_RADIUS;
+const LINE_SAMPLE_SPACING = 4;
 const LAND_SNAP_RADIUS = 24;
+const INTERMEDIATE_WP_RADIUS = 16;
 
 /**
  * Checks whether the straight segment from (x1, y1) to (x2, y2) stays in navigable water.
@@ -317,13 +319,19 @@ export function planSeaRoute(
         cursor = cameFrom.get(cursor);
       }
       raw.reverse();
-      const smoothed = smoothRoute(start, raw, geometry, clearance);
-      return ok({
-        points: smoothed,
-        targetPortId,
-        totalDistance: computeRouteDistance(startX, startY, smoothed),
-        snappedFromLand,
-      });
+    const smoothed = smoothRoute(start, raw, geometry, Math.max(clearance, PREFERRED_NAV_CLEARANCE));
+    // Re-check smoothed edges with collision clearance; fall back to unsmoothed raw path if a shortcut grazes tight straits.
+    const verified =
+      smoothed.length > 0 &&
+      hasClearSeaLine(start.x, start.y, smoothed[0]!.x, smoothed[0]!.y, geometry, clearance)
+        ? smoothed
+        : smoothRoute(start, raw, geometry, clearance);
+    return ok({
+      points: verified,
+      targetPortId,
+      totalDistance: computeRouteDistance(startX, startY, verified),
+      snappedFromLand,
+    });
     }
 
     open.delete(current);
@@ -352,4 +360,100 @@ export function planSeaRoute(
   }
 
   return err('NO_ROUTE');
+}
+
+export interface RouteStepGuidance {
+  readonly nextPoints: RoutePoint[];
+  readonly desiredHeadingRad: number | null;
+  readonly throttle: number;
+  readonly arrivedPortId: PortId | null;
+  readonly reachedOpenPoint: boolean;
+}
+
+/**
+ * Pure route-following step shared by both WorldMapScene and headless PlaytestSession.
+ * Advances intermediate waypoints using safe corner-cutting clearance so finite turn rates
+ * never wedge the vessel against headlands.
+ */
+export function advanceRouteGuidance(
+  shipX: number,
+  shipY: number,
+  points: readonly RoutePoint[],
+  targetPortId: PortId | null,
+  data: StaticGameData,
+  options?: {
+    readonly intermediateRadius?: number;
+    readonly cornerCutDistance?: number;
+    readonly cornerClearance?: number;
+    readonly dockApproachSlowdown?: boolean;
+  },
+): RouteStepGuidance {
+  const nextPoints = [...points];
+  const intermediateRadius = options?.intermediateRadius ?? INTERMEDIATE_WP_RADIUS;
+  const cornerCutDist = options?.cornerCutDistance ?? 28;
+  const cornerClearance = options?.cornerClearance ?? PREFERRED_NAV_CLEARANCE;
+  const dockSlowdown = options?.dockApproachSlowdown ?? false;
+
+  while (nextPoints.length > 1) {
+    const wp = nextPoints[0];
+    const nextWp = nextPoints[1];
+    if (!wp) break;
+    const dWp = distance(shipX, shipY, wp.x, wp.y);
+    const canCutCorner =
+      nextWp !== undefined &&
+      dWp < cornerCutDist &&
+      hasClearSeaLine(shipX, shipY, nextWp.x, nextWp.y, data.geometry, cornerClearance);
+    if (dWp <= intermediateRadius || canCutCorner) {
+      nextPoints.shift();
+    } else {
+      break;
+    }
+  }
+
+  const currentTarget = nextPoints[0];
+  if (!currentTarget) {
+    return {
+      nextPoints: [],
+      desiredHeadingRad: null,
+      throttle: 0,
+      arrivedPortId: null,
+      reachedOpenPoint: targetPortId === null,
+    };
+  }
+
+  if (targetPortId) {
+    const port = data.portsById.get(targetPortId);
+    if (
+      port &&
+      distance(shipX, shipY, port.x, port.y) <= WORLD_CONSTANTS.DOCK_RADIUS - 6
+    ) {
+      return {
+        nextPoints: [],
+        desiredHeadingRad: null,
+        throttle: 0,
+        arrivedPortId: targetPortId,
+        reachedOpenPoint: false,
+      };
+    }
+  }
+
+  const dTarget = distance(shipX, shipY, currentTarget.x, currentTarget.y);
+  const isFinal = nextPoints.length === 1;
+  if (isFinal && !targetPortId && dTarget <= Math.min(12, intermediateRadius)) {
+    return {
+      nextPoints: [],
+      desiredHeadingRad: null,
+      throttle: 0,
+      arrivedPortId: null,
+      reachedOpenPoint: true,
+    };
+  }
+
+  return {
+    nextPoints,
+    desiredHeadingRad: Math.atan2(currentTarget.y - shipY, currentTarget.x - shipX),
+    throttle: dockSlowdown && isFinal && dTarget < 32 ? 0.6 : 1,
+    arrivedPortId: null,
+    reachedOpenPoint: false,
+  };
 }

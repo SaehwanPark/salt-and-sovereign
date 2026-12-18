@@ -52,6 +52,33 @@ export interface PortMarketConfig {
   readonly isOrigin: boolean;
 }
 
+export type PortLabelPlacement = 'top' | 'bottom' | 'left' | 'right';
+
+export interface RegionMapLabel {
+  readonly text: string;
+  readonly x: number;
+  readonly y: number;
+  readonly kind: 'land' | 'sea';
+  readonly size?: number;
+}
+
+export interface RegionDef {
+  readonly id: RegionId;
+  readonly name: string;
+  readonly englishName: string;
+  readonly description: string;
+  readonly unlocked: boolean;
+  readonly bounds: {
+    readonly xMin: number;
+    readonly yMin: number;
+    readonly xMax: number;
+    readonly yMax: number;
+  };
+  readonly defaultWindAngleRad: number;
+  readonly defaultWindStrength: number;
+  readonly mapLabels: readonly RegionMapLabel[];
+}
+
 export interface PortDef {
   readonly id: PortId;
   readonly name: string;
@@ -60,6 +87,7 @@ export interface PortDef {
   readonly culture: string;
   readonly x: number;
   readonly y: number;
+  readonly labelPlacement?: PortLabelPlacement;
   readonly description: string;
   readonly availableShips: readonly ShipId[];
   readonly market: Readonly<Record<string, PortMarketConfig>>;
@@ -102,6 +130,8 @@ export interface WorldGeometry {
 }
 
 export interface StaticGameData {
+  readonly regions: readonly RegionDef[];
+  readonly regionsById: ReadonlyMap<RegionId, RegionDef>;
   readonly goods: readonly GoodDef[];
   readonly goodsById: ReadonlyMap<GoodId, GoodDef>;
   readonly ships: readonly ShipDef[];
@@ -110,6 +140,11 @@ export interface StaticGameData {
   readonly portsById: ReadonlyMap<PortId, PortDef>;
   readonly waypoints: WaypointGraph;
   readonly geometry: WorldGeometry;
+}
+
+export interface PriceModifiers {
+  readonly season?: number;
+  readonly event?: number;
 }
 
 export type PriceCause = 'origin' | 'shortage' | 'surplus' | 'high_demand' | 'normal';
@@ -211,18 +246,22 @@ export interface GameState {
 }
 
 export const WORLD_CONSTANTS = {
-  APP_VERSION: '0.2.1',
+  APP_VERSION: '0.3.0',
   SCHEMA_VERSION: 1,
+  GOAL_SHIP_ID: 'galleon' as ShipId,
   DAYS_PER_SECOND_AT_1X: 0.35,
   DOCK_RADIUS: 42,
   SHIP_COLLISION_RADIUS: 5,
-  MIN_STOCK_MULTIPLIER: 0.62,
-  MAX_STOCK_MULTIPLIER: 1.78,
-  BUY_SPREAD: 1.03,
-  SELL_SPREAD: 0.96,
+  NAV_CLEARANCE_RADIUS: 9,
+  MIN_STOCK_MULTIPLIER: 0.68,
+  MAX_STOCK_MULTIPLIER: 1.65,
+  STOCK_ELASTICITY: 0.25,
+  BUY_SPREAD: 1.02,
+  SELL_SPREAD: 0.97,
   MEAN_REVERSION_RATE: 0.14,
   MAX_STOCK_RATIO: 2.2,
   MAX_HISTORY_POINTS: 16,
+  LEDGER_STALE_DAYS: 14,
   TRADE_IN_RATIO: 0.72,
   CREW_HIRE_COST: 18,
   FOOD_PRICE_PER_UNIT: 8,

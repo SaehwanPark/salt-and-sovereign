@@ -1,3 +1,4 @@
+import { createInitialMarkets } from '../economy/market.ts';
 import { err, ok, WORLD_CONSTANTS } from '../types.ts';
 import type {
   CargoLot,
@@ -148,17 +149,28 @@ export function validateSaveEnvelope(
     return err('풍향 수치 필드가 손상되었습니다.');
   }
 
-  // Markets validation
+  // Markets validation (additive backfill for newly expanded ports/goods so older v1 saves stay loadable).
   if (!isRecord(s.markets)) return err('시장 데이터가 누락되었습니다.');
+  const defaultMarkets = createInitialMarkets(data);
   const markets: Record<string, Record<string, MarketEntry>> = {};
   for (const port of data.ports) {
     const rawPortMarket = s.markets[port.id];
+    const defaultPortMarket = defaultMarkets[port.id] ?? {};
+    if (rawPortMarket === undefined) {
+      markets[port.id] = defaultPortMarket;
+      continue;
+    }
     if (!isRecord(rawPortMarket)) {
-      return err(`항구 시장 데이터가 누락되었습니다: ${port.id}`);
+      return err(`항구 시장 데이터가 손상되었습니다: ${port.id}`);
     }
     const portMarket: Record<string, MarketEntry> = {};
     for (const good of data.goods) {
       const rawEntry = rawPortMarket[good.id];
+      const defaultEntry = defaultPortMarket[good.id];
+      if (rawEntry === undefined && defaultEntry) {
+        portMarket[good.id] = defaultEntry;
+        continue;
+      }
       if (!isRecord(rawEntry)) {
         return err(`시장 품목이 누락되었습니다: ${port.id}.${good.id}`);
       }

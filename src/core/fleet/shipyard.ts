@@ -47,7 +47,7 @@ export function buyShip(
     targetShip.minCrew,
     targetShip.maxCrew,
   );
-  const isGalleon = targetShipId === ('galleon' as ShipId);
+  const isGalleon = targetShipId === WORLD_CONSTANTS.GOAL_SHIP_ID;
 
   const nextState: GameState = {
     ...state,

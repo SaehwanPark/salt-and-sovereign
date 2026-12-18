@@ -4,6 +4,7 @@ import {
   loadStaticGameData,
   validateStaticGameData,
 } from '../src/core/index.ts';
+import regionsJson from '../src/data/regions.json';
 import goodsJson from '../src/data/goods.json';
 import shipsJson from '../src/data/ships.json';
 import portsJson from '../src/data/ports.json';
@@ -13,6 +14,7 @@ import geometryJson from '../src/data/worldGeometry.json';
 describe('static Mediterranean game data', () => {
   it('loads and passes full integrity validation', () => {
     const data = loadStaticGameData();
+    expect(data.regions.length).toBeGreaterThanOrEqual(1);
     expect(data.ports.length).toBeGreaterThanOrEqual(8);
     expect(data.ports.length).toBeLessThanOrEqual(12);
     expect(data.goods.length).toBeGreaterThanOrEqual(6);
@@ -45,6 +47,7 @@ describe('static Mediterranean game data', () => {
   it('rejects duplicate IDs and disconnected waypoint graphs', () => {
     const dupGoods = [...goodsJson, goodsJson[0]];
     const dupResult = validateStaticGameData({
+      regions: regionsJson,
       goods: dupGoods,
       ships: shipsJson,
       ports: portsJson,
@@ -58,6 +61,7 @@ describe('static Mediterranean game data', () => {
       edges: waypointsJson.edges,
     };
     const discResult = validateStaticGameData({
+      regions: regionsJson,
       goods: goodsJson,
       ships: shipsJson,
       ports: portsJson,
@@ -72,6 +76,22 @@ describe('static Mediterranean game data', () => {
       idx === 0 ? { ...p, availableShips: ['ghost_ship'] } : p,
     );
     const res = validateStaticGameData({
+      regions: regionsJson,
+      goods: goodsJson,
+      ships: shipsJson,
+      ports: badPorts,
+      waypoints: waypointsJson,
+      geometry: geometryJson,
+    });
+    expect(res.ok).toBe(false);
+  });
+
+  it('rejects unknown regionId references when regions are defined', () => {
+    const badPorts = portsJson.map((p, idx) =>
+      idx === 0 ? { ...p, regionId: 'atlantis' } : p,
+    );
+    const res = validateStaticGameData({
+      regions: regionsJson,
       goods: goodsJson,
       ships: shipsJson,
       ports: badPorts,

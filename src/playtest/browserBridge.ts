@@ -1,4 +1,4 @@
-import type { GameState, GoodId, PortId, ShipId } from '../core/index.ts';
+import type { GameState, GoodId, PortId, ShipId, SpeedScale } from '../core/index.ts';
 import type { PortTabId } from '../ui/port/PortOverlay.tsx';
 import type {
   PlaytestObservation,
@@ -37,7 +37,7 @@ export interface BrowserPlaytestApi {
   readonly sailToPoint: (worldX: number, worldY: number) => void;
   readonly clearRoute: () => void;
   readonly dock: () => void;
-  readonly setSpeed: (scale: 0 | 1 | 2) => void;
+  readonly setSpeed: (scale: SpeedScale) => void;
   readonly recordNote: (
     category: TesterNoteCategory,
     sentiment: TesterSentiment,

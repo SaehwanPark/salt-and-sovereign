@@ -65,6 +65,7 @@
     "culture": "카스티야",
     "x": 168,
     "y": 562,
+    "labelPlacement": "bottom",
     "description": "지브롤터 해협 서쪽의 풍요로운 항구. 올리브유 산지로 명성이 높습니다.",
     "availableShips": [
       "caravel",
@@ -74,7 +75,7 @@
     ],
     "market": {
       "salt": {
-        "priceMultiplier": 0.78,
+        "priceMultiplier": 0.92,
         "targetStock": 95,
         "isOrigin": false
       },
@@ -89,12 +90,12 @@
         "isOrigin": false
       },
       "olive_oil": {
-        "priceMultiplier": 0.66,
-        "targetStock": 110,
+        "priceMultiplier": 0.64,
+        "targetStock": 115,
         "isOrigin": true
       },
       "wine": {
-        "priceMultiplier": 0.82,
+        "priceMultiplier": 0.96,
         "targetStock": 80,
         "isOrigin": false
       },
@@ -146,9 +147,9 @@
         "isOrigin": false
       },
       "olive_oil": {
-        "priceMultiplier": 0.76,
-        "targetStock": 90,
-        "isOrigin": true
+        "priceMultiplier": 0.9,
+        "targetStock": 85,
+        "isOrigin": false
       },
       "wine": {
         "priceMultiplier": 0.88,
@@ -199,7 +200,7 @@
         "isOrigin": false
       },
       "timber": {
-        "priceMultiplier": 0.88,
+        "priceMultiplier": 0.98,
         "targetStock": 75,
         "isOrigin": false
       },
@@ -472,6 +473,7 @@
     "culture": "북아프리카",
     "x": 872,
     "y": 518,
+    "labelPlacement": "bottom",
     "description": "동서 지중해의 길목을 지키는 거점. 곡물과 소금 교역이 활발합니다.",
     "availableShips": [
       "caravel",
@@ -529,6 +531,7 @@
     "culture": "이집트",
     "x": 1620,
     "y": 822,
+    "labelPlacement": "bottom",
     "description": "나일강 하구의 대무역항. 동방의 비단과 향신료가 가장 저렴한 곳입니다.",
     "availableShips": [
       "caravel",
@@ -569,13 +572,13 @@
         "isOrigin": false
       },
       "silk": {
-        "priceMultiplier": 0.64,
-        "targetStock": 90,
+        "priceMultiplier": 0.72,
+        "targetStock": 95,
         "isOrigin": true
       },
       "spices": {
-        "priceMultiplier": 0.6,
-        "targetStock": 90,
+        "priceMultiplier": 0.7,
+        "targetStock": 95,
         "isOrigin": true
       }
     }

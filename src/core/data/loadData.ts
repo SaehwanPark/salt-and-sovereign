@@ -1,3 +1,4 @@
+import regionsJson from '../../data/regions.json';
 import goodsJson from '../../data/goods.json';
 import shipsJson from '../../data/ships.json';
 import portsJson from '../../data/ports.json';
@@ -11,6 +12,7 @@ let cachedData: StaticGameData | null = null;
 export function loadStaticGameData(): StaticGameData {
   if (cachedData) return cachedData;
   const result = validateStaticGameData({
+    regions: regionsJson,
     goods: goodsJson,
     ships: shipsJson,
     ports: portsJson,
