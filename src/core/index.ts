@@ -5,6 +5,7 @@ export * from './data/loadData.ts';
 export * from './data/validateData.ts';
 export * from './economy/market.ts';
 export * from './world/sailing.ts';
+export * from './world/navigation.ts';
 export * from './fleet/shipyard.ts';
 export * from './save/schema.ts';
 export * from './state.ts';
