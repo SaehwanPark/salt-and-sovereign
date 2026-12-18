@@ -1,0 +1,82 @@
+[
+  {
+    "id": "salt",
+    "name": "소금",
+    "englishName": "Salt",
+    "category": "staple",
+    "basePrice": 24,
+    "unitWeight": 1,
+    "icon": "salt",
+    "description": "항해 식량 보존과 교역의 기본이 되는 바다 소금입니다."
+  },
+  {
+    "id": "grain",
+    "name": "곡물",
+    "englishName": "Grain",
+    "category": "staple",
+    "basePrice": 20,
+    "unitWeight": 1,
+    "icon": "grain",
+    "description": "나일 삼각주와 북아프리카에서 대량 생산되는 밀과 보리입니다."
+  },
+  {
+    "id": "timber",
+    "name": "목재",
+    "englishName": "Timber",
+    "category": "material",
+    "basePrice": 36,
+    "unitWeight": 1,
+    "icon": "timber",
+    "description": "아드리아해와 리구리아 산지에서 벌채한 선박 건조용 참나무입니다."
+  },
+  {
+    "id": "olive_oil",
+    "name": "올리브유",
+    "englishName": "Olive Oil",
+    "category": "specialty",
+    "basePrice": 44,
+    "unitWeight": 1,
+    "icon": "olive_oil",
+    "description": "이베리아와 이탈리아 해안의 태양을 머금은 고급 기름입니다."
+  },
+  {
+    "id": "wine",
+    "name": "포도주",
+    "englishName": "Wine",
+    "category": "specialty",
+    "basePrice": 52,
+    "unitWeight": 1,
+    "icon": "wine",
+    "description": "오크통에 숙성해 장기 항해에도 변질되지 않는 지중해 명주입니다."
+  },
+  {
+    "id": "glass",
+    "name": "유리 공예",
+    "englishName": "Glassware",
+    "category": "artisan",
+    "basePrice": 84,
+    "unitWeight": 1,
+    "icon": "glass",
+    "description": "베네치아 무라노 장인들이 빚어낸 투명한 사치품입니다."
+  },
+  {
+    "id": "silk",
+    "name": "비단",
+    "englishName": "Silk",
+    "category": "luxury",
+    "basePrice": 128,
+    "unitWeight": 1,
+    "icon": "silk",
+    "description": "동방 대상로를 거쳐 지중해로 유입되는 최고급 직물입니다."
+  },
+  {
+    "id": "spices",
+    "name": "향신료",
+    "englishName": "Spices",
+    "category": "luxury",
+    "basePrice": 168,
+    "unitWeight": 1,
+    "icon": "spices",
+    "description": "후추·계피·정향 등 황금에 비견되는 동방의 희귀 향신료입니다."
+  }
+]

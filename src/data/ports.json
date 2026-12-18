@@ -1,0 +1,583 @@
+[
+  {
+    "id": "lisbon",
+    "name": "리스본",
+    "englishName": "Lisbon",
+    "regionId": "mediterranean",
+    "culture": "포르투갈",
+    "x": 58,
+    "y": 438,
+    "description": "대서양과 지중해를 잇는 관문. 포도주와 소금이 풍부합니다.",
+    "availableShips": [
+      "caravel",
+      "cog",
+      "brigantine",
+      "carrack"
+    ],
+    "market": {
+      "salt": {
+        "priceMultiplier": 0.68,
+        "targetStock": 110,
+        "isOrigin": true
+      },
+      "grain": {
+        "priceMultiplier": 1.05,
+        "targetStock": 70,
+        "isOrigin": false
+      },
+      "timber": {
+        "priceMultiplier": 0.92,
+        "targetStock": 65,
+        "isOrigin": false
+      },
+      "olive_oil": {
+        "priceMultiplier": 0.85,
+        "targetStock": 80,
+        "isOrigin": false
+      },
+      "wine": {
+        "priceMultiplier": 0.72,
+        "targetStock": 95,
+        "isOrigin": true
+      },
+      "glass": {
+        "priceMultiplier": 1.28,
+        "targetStock": 35,
+        "isOrigin": false
+      },
+      "silk": {
+        "priceMultiplier": 1.38,
+        "targetStock": 30,
+        "isOrigin": false
+      },
+      "spices": {
+        "priceMultiplier": 1.44,
+        "targetStock": 28,
+        "isOrigin": false
+      }
+    }
+  },
+  {
+    "id": "seville",
+    "name": "세비야",
+    "englishName": "Seville",
+    "regionId": "mediterranean",
+    "culture": "카스티야",
+    "x": 168,
+    "y": 562,
+    "description": "지브롤터 해협 서쪽의 풍요로운 항구. 올리브유 산지로 명성이 높습니다.",
+    "availableShips": [
+      "caravel",
+      "cog",
+      "brigantine",
+      "carrack"
+    ],
+    "market": {
+      "salt": {
+        "priceMultiplier": 0.78,
+        "targetStock": 95,
+        "isOrigin": false
+      },
+      "grain": {
+        "priceMultiplier": 0.92,
+        "targetStock": 85,
+        "isOrigin": false
+      },
+      "timber": {
+        "priceMultiplier": 1.08,
+        "targetStock": 50,
+        "isOrigin": false
+      },
+      "olive_oil": {
+        "priceMultiplier": 0.66,
+        "targetStock": 110,
+        "isOrigin": true
+      },
+      "wine": {
+        "priceMultiplier": 0.82,
+        "targetStock": 80,
+        "isOrigin": false
+      },
+      "glass": {
+        "priceMultiplier": 1.24,
+        "targetStock": 35,
+        "isOrigin": false
+      },
+      "silk": {
+        "priceMultiplier": 1.34,
+        "targetStock": 30,
+        "isOrigin": false
+      },
+      "spices": {
+        "priceMultiplier": 1.42,
+        "targetStock": 28,
+        "isOrigin": false
+      }
+    }
+  },
+  {
+    "id": "valencia",
+    "name": "발렌시아",
+    "englishName": "Valencia",
+    "regionId": "mediterranean",
+    "culture": "아라곤",
+    "x": 438,
+    "y": 408,
+    "description": "따스한 이베리아 동해안 무역항. 비단 직조와 소금이 발달했습니다.",
+    "availableShips": [
+      "caravel",
+      "cog",
+      "brigantine"
+    ],
+    "market": {
+      "salt": {
+        "priceMultiplier": 0.74,
+        "targetStock": 100,
+        "isOrigin": true
+      },
+      "grain": {
+        "priceMultiplier": 0.96,
+        "targetStock": 80,
+        "isOrigin": false
+      },
+      "timber": {
+        "priceMultiplier": 1.12,
+        "targetStock": 45,
+        "isOrigin": false
+      },
+      "olive_oil": {
+        "priceMultiplier": 0.76,
+        "targetStock": 90,
+        "isOrigin": true
+      },
+      "wine": {
+        "priceMultiplier": 0.88,
+        "targetStock": 75,
+        "isOrigin": false
+      },
+      "glass": {
+        "priceMultiplier": 1.16,
+        "targetStock": 40,
+        "isOrigin": false
+      },
+      "silk": {
+        "priceMultiplier": 1.18,
+        "targetStock": 40,
+        "isOrigin": false
+      },
+      "spices": {
+        "priceMultiplier": 1.32,
+        "targetStock": 32,
+        "isOrigin": false
+      }
+    }
+  },
+  {
+    "id": "marseille",
+    "name": "마르세유",
+    "englishName": "Marseille",
+    "regionId": "mediterranean",
+    "culture": "프랑스",
+    "x": 656,
+    "y": 218,
+    "description": "서지중해 북안의 고대 항구. 내륙의 고급 포도주가 모여듭니다.",
+    "availableShips": [
+      "caravel",
+      "cog",
+      "brigantine",
+      "carrack"
+    ],
+    "market": {
+      "salt": {
+        "priceMultiplier": 1.06,
+        "targetStock": 65,
+        "isOrigin": false
+      },
+      "grain": {
+        "priceMultiplier": 1.1,
+        "targetStock": 60,
+        "isOrigin": false
+      },
+      "timber": {
+        "priceMultiplier": 0.88,
+        "targetStock": 75,
+        "isOrigin": false
+      },
+      "olive_oil": {
+        "priceMultiplier": 0.95,
+        "targetStock": 65,
+        "isOrigin": false
+      },
+      "wine": {
+        "priceMultiplier": 0.65,
+        "targetStock": 115,
+        "isOrigin": true
+      },
+      "glass": {
+        "priceMultiplier": 1.1,
+        "targetStock": 45,
+        "isOrigin": false
+      },
+      "silk": {
+        "priceMultiplier": 1.22,
+        "targetStock": 36,
+        "isOrigin": false
+      },
+      "spices": {
+        "priceMultiplier": 1.3,
+        "targetStock": 32,
+        "isOrigin": false
+      }
+    }
+  },
+  {
+    "id": "genoa",
+    "name": "제노바",
+    "englishName": "Genoa",
+    "regionId": "mediterranean",
+    "culture": "제노바",
+    "x": 798,
+    "y": 156,
+    "description": "조선업과 금융이 융성한 해양 공화국. 대형 선박 건조가 가능합니다.",
+    "availableShips": [
+      "caravel",
+      "cog",
+      "brigantine",
+      "carrack",
+      "galleon"
+    ],
+    "market": {
+      "salt": {
+        "priceMultiplier": 1.18,
+        "targetStock": 55,
+        "isOrigin": false
+      },
+      "grain": {
+        "priceMultiplier": 1.22,
+        "targetStock": 50,
+        "isOrigin": false
+      },
+      "timber": {
+        "priceMultiplier": 0.72,
+        "targetStock": 100,
+        "isOrigin": true
+      },
+      "olive_oil": {
+        "priceMultiplier": 0.92,
+        "targetStock": 70,
+        "isOrigin": false
+      },
+      "wine": {
+        "priceMultiplier": 0.98,
+        "targetStock": 65,
+        "isOrigin": false
+      },
+      "glass": {
+        "priceMultiplier": 0.94,
+        "targetStock": 55,
+        "isOrigin": false
+      },
+      "silk": {
+        "priceMultiplier": 1.08,
+        "targetStock": 45,
+        "isOrigin": false
+      },
+      "spices": {
+        "priceMultiplier": 1.22,
+        "targetStock": 38,
+        "isOrigin": false
+      }
+    }
+  },
+  {
+    "id": "venice",
+    "name": "베네치아",
+    "englishName": "Venice",
+    "regionId": "mediterranean",
+    "culture": "베네치아",
+    "x": 944,
+    "y": 104,
+    "description": "아드리아해의 여왕. 무라노 유리 공예와 조선술의 정점을 자랑합니다.",
+    "availableShips": [
+      "caravel",
+      "cog",
+      "brigantine",
+      "carrack",
+      "galleon"
+    ],
+    "market": {
+      "salt": {
+        "priceMultiplier": 1.16,
+        "targetStock": 55,
+        "isOrigin": false
+      },
+      "grain": {
+        "priceMultiplier": 1.26,
+        "targetStock": 48,
+        "isOrigin": false
+      },
+      "timber": {
+        "priceMultiplier": 0.8,
+        "targetStock": 90,
+        "isOrigin": false
+      },
+      "olive_oil": {
+        "priceMultiplier": 1.12,
+        "targetStock": 55,
+        "isOrigin": false
+      },
+      "wine": {
+        "priceMultiplier": 1.1,
+        "targetStock": 55,
+        "isOrigin": false
+      },
+      "glass": {
+        "priceMultiplier": 0.62,
+        "targetStock": 95,
+        "isOrigin": true
+      },
+      "silk": {
+        "priceMultiplier": 0.95,
+        "targetStock": 52,
+        "isOrigin": false
+      },
+      "spices": {
+        "priceMultiplier": 1.05,
+        "targetStock": 48,
+        "isOrigin": false
+      }
+    }
+  },
+  {
+    "id": "ragusa",
+    "name": "라구사",
+    "englishName": "Ragusa",
+    "regionId": "mediterranean",
+    "culture": "라구사",
+    "x": 1152,
+    "y": 244,
+    "description": "아드리아해 동쪽의 번영한 자유무역항. 선박용 목재가 저렴합니다.",
+    "availableShips": [
+      "caravel",
+      "cog",
+      "brigantine",
+      "carrack"
+    ],
+    "market": {
+      "salt": {
+        "priceMultiplier": 0.86,
+        "targetStock": 85,
+        "isOrigin": false
+      },
+      "grain": {
+        "priceMultiplier": 1.04,
+        "targetStock": 65,
+        "isOrigin": false
+      },
+      "timber": {
+        "priceMultiplier": 0.62,
+        "targetStock": 120,
+        "isOrigin": true
+      },
+      "olive_oil": {
+        "priceMultiplier": 1,
+        "targetStock": 60,
+        "isOrigin": false
+      },
+      "wine": {
+        "priceMultiplier": 1.02,
+        "targetStock": 60,
+        "isOrigin": false
+      },
+      "glass": {
+        "priceMultiplier": 0.84,
+        "targetStock": 60,
+        "isOrigin": false
+      },
+      "silk": {
+        "priceMultiplier": 0.98,
+        "targetStock": 48,
+        "isOrigin": false
+      },
+      "spices": {
+        "priceMultiplier": 1.12,
+        "targetStock": 42,
+        "isOrigin": false
+      }
+    }
+  },
+  {
+    "id": "naples",
+    "name": "나폴리",
+    "englishName": "Naples",
+    "regionId": "mediterranean",
+    "culture": "나폴리",
+    "x": 1004,
+    "y": 334,
+    "description": "티레니아해의 심장부. 비옥한 화산 토양에서 자란 올리브유와 곡물이 모입니다.",
+    "availableShips": [
+      "caravel",
+      "cog",
+      "brigantine",
+      "carrack"
+    ],
+    "market": {
+      "salt": {
+        "priceMultiplier": 0.94,
+        "targetStock": 75,
+        "isOrigin": false
+      },
+      "grain": {
+        "priceMultiplier": 0.78,
+        "targetStock": 95,
+        "isOrigin": false
+      },
+      "timber": {
+        "priceMultiplier": 0.98,
+        "targetStock": 60,
+        "isOrigin": false
+      },
+      "olive_oil": {
+        "priceMultiplier": 0.7,
+        "targetStock": 105,
+        "isOrigin": true
+      },
+      "wine": {
+        "priceMultiplier": 0.8,
+        "targetStock": 85,
+        "isOrigin": true
+      },
+      "glass": {
+        "priceMultiplier": 0.96,
+        "targetStock": 50,
+        "isOrigin": false
+      },
+      "silk": {
+        "priceMultiplier": 1.12,
+        "targetStock": 42,
+        "isOrigin": false
+      },
+      "spices": {
+        "priceMultiplier": 1.18,
+        "targetStock": 38,
+        "isOrigin": false
+      }
+    }
+  },
+  {
+    "id": "tunis",
+    "name": "튀니스",
+    "englishName": "Tunis",
+    "regionId": "mediterranean",
+    "culture": "북아프리카",
+    "x": 872,
+    "y": 518,
+    "description": "동서 지중해의 길목을 지키는 거점. 곡물과 소금 교역이 활발합니다.",
+    "availableShips": [
+      "caravel",
+      "cog",
+      "brigantine"
+    ],
+    "market": {
+      "salt": {
+        "priceMultiplier": 0.64,
+        "targetStock": 120,
+        "isOrigin": true
+      },
+      "grain": {
+        "priceMultiplier": 0.68,
+        "targetStock": 115,
+        "isOrigin": true
+      },
+      "timber": {
+        "priceMultiplier": 1.32,
+        "targetStock": 35,
+        "isOrigin": false
+      },
+      "olive_oil": {
+        "priceMultiplier": 0.86,
+        "targetStock": 80,
+        "isOrigin": false
+      },
+      "wine": {
+        "priceMultiplier": 1.24,
+        "targetStock": 40,
+        "isOrigin": false
+      },
+      "glass": {
+        "priceMultiplier": 1.18,
+        "targetStock": 40,
+        "isOrigin": false
+      },
+      "silk": {
+        "priceMultiplier": 1,
+        "targetStock": 50,
+        "isOrigin": false
+      },
+      "spices": {
+        "priceMultiplier": 1.06,
+        "targetStock": 46,
+        "isOrigin": false
+      }
+    }
+  },
+  {
+    "id": "alexandria",
+    "name": "알렉산드리아",
+    "englishName": "Alexandria",
+    "regionId": "mediterranean",
+    "culture": "이집트",
+    "x": 1620,
+    "y": 822,
+    "description": "나일강 하구의 대무역항. 동방의 비단과 향신료가 가장 저렴한 곳입니다.",
+    "availableShips": [
+      "caravel",
+      "cog",
+      "brigantine",
+      "carrack",
+      "galleon"
+    ],
+    "market": {
+      "salt": {
+        "priceMultiplier": 1.2,
+        "targetStock": 50,
+        "isOrigin": false
+      },
+      "grain": {
+        "priceMultiplier": 0.6,
+        "targetStock": 135,
+        "isOrigin": true
+      },
+      "timber": {
+        "priceMultiplier": 1.46,
+        "targetStock": 30,
+        "isOrigin": false
+      },
+      "olive_oil": {
+        "priceMultiplier": 1.22,
+        "targetStock": 45,
+        "isOrigin": false
+      },
+      "wine": {
+        "priceMultiplier": 1.34,
+        "targetStock": 38,
+        "isOrigin": false
+      },
+      "glass": {
+        "priceMultiplier": 1.26,
+        "targetStock": 40,
+        "isOrigin": false
+      },
+      "silk": {
+        "priceMultiplier": 0.64,
+        "targetStock": 90,
+        "isOrigin": true
+      },
+      "spices": {
+        "priceMultiplier": 0.6,
+        "targetStock": 90,
+        "isOrigin": true
+      }
+    }
+  }
+]
