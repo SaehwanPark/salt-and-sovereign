@@ -149,33 +149,40 @@ function collectConnectorEdges(
   clearance: number,
   preferredPortId: PortId | null,
 ): { readonly index: number; readonly cost: number }[] {
-  const strict: { readonly index: number; readonly cost: number }[] = [];
-  const centerOnly: { readonly index: number; readonly cost: number }[] = [];
-  let nearestIndex = -1;
-  let nearestDist = Infinity;
-
+  const candidates: { readonly index: number; readonly d: number; readonly node: WaypointNode }[] = [];
   for (let i = 0; i < nodes.length; i++) {
     const node = nodes[i];
     if (!node) continue;
     const d = distance(origin.x, origin.y, node.x, node.y);
-    if (d < nearestDist) {
-      nearestDist = d;
-      nearestIndex = i;
-    }
     if (preferredPortId && node.portId === preferredPortId) {
-      strict.push({ index: i, cost: d });
-      continue;
+      return [{ index: i, cost: d }];
     }
-    if (hasClearSeaLine(origin.x, origin.y, node.x, node.y, geometry, clearance)) {
-      strict.push({ index: i, cost: d });
-    } else if (hasClearSeaLine(origin.x, origin.y, node.x, node.y, geometry, 0)) {
-      centerOnly.push({ index: i, cost: d });
+    if (d <= 2) {
+      return [{ index: i, cost: d }];
+    }
+    candidates.push({ index: i, d, node });
+  }
+
+  candidates.sort((a, b) => a.d - b.d);
+  const nearest = candidates[0];
+  const strict: { readonly index: number; readonly cost: number }[] = [];
+  const centerOnly: { readonly index: number; readonly cost: number }[] = [];
+  const checkLimit = Math.min(candidates.length, 16);
+
+  for (let i = 0; i < checkLimit; i++) {
+    const cand = candidates[i];
+    if (!cand) continue;
+    if (hasClearSeaLine(origin.x, origin.y, cand.node.x, cand.node.y, geometry, clearance)) {
+      strict.push({ index: cand.index, cost: cand.d });
+      if (strict.length >= 6) break;
+    } else if (strict.length === 0 && hasClearSeaLine(origin.x, origin.y, cand.node.x, cand.node.y, geometry, 0)) {
+      centerOnly.push({ index: cand.index, cost: cand.d });
     }
   }
 
   if (strict.length > 0) return strict;
   if (centerOnly.length > 0) return centerOnly;
-  if (nearestIndex >= 0) return [{ index: nearestIndex, cost: nearestDist }];
+  if (nearest) return [{ index: nearest.index, cost: nearest.d }];
   return [];
 }
 

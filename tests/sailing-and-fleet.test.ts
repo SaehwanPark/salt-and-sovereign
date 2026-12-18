@@ -91,7 +91,11 @@ describe('sailing and wind mechanics', () => {
 
 describe('shipyard and fleet management', () => {
   it('upgrades ship with trade-in discount and blocks unavailable ships', () => {
-    const rich = { ...createInitialGameState(data), ducats: 6000 };
+    const valenciaPort = data.ports.find((p) => p.id === 'valencia')!;
+    const rich = {
+      ...createInitialGameState(data, { startingPortId: valenciaPort.id }),
+      ducats: 6000,
+    };
     const unavailable = buyShip(rich, data, GALLEON);
     expect(unavailable.ok).toBe(false);
     if (!unavailable.ok) expect(unavailable.error).toBe('SHIP_NOT_AVAILABLE');

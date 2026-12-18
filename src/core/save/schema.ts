@@ -141,6 +141,7 @@ export function validateSaveEnvelope(
   if (
     raw.schemaVersion !== 1 &&
     raw.schemaVersion !== 2 &&
+    raw.schemaVersion !== 3 &&
     raw.schemaVersion !== WORLD_CONSTANTS.SCHEMA_VERSION
   ) {
     return err(
@@ -149,6 +150,8 @@ export function validateSaveEnvelope(
   }
   const isLegacyV1 = raw.schemaVersion === 1;
   const isLegacyPreV3 = raw.schemaVersion < 3;
+  // v4 shifted the Mediterranean region right by +780px to fit Atlantic/Caribbean/West Africa/Indian Ocean.
+  const preV4OffsetX = raw.schemaVersion < 4 ? 780 : 0;
   if (typeof raw.appVersion !== 'string' || raw.appVersion.trim().length === 0) {
     return err('appVersion 메타 정보가 누락되었습니다.');
   }
@@ -567,7 +570,7 @@ export function validateSaveEnvelope(
           currentNodeId: f.currentNodeId as WaypointId,
           targetNodeId: f.targetNodeId as WaypointId,
           progress: f.progress,
-          x: f.x,
+          x: f.x + preV4OffsetX,
           y: f.y,
           headingRad: f.headingRad,
           hull: f.hull,
@@ -585,7 +588,7 @@ export function validateSaveEnvelope(
       ? Math.floor(s.nextNpcFleetId)
       : npcFleets.length + 1;
   } else {
-    const spawned = createInitialNpcFleets(data, s.rngState >>> 0, s.ship.x, s.ship.y);
+    const spawned = createInitialNpcFleets(data, s.rngState >>> 0, s.ship.x + preV4OffsetX, s.ship.y);
     npcFleets = [...spawned.npcFleets];
     nextNpcFleetId = spawned.nextNpcFleetId;
   }
@@ -733,7 +736,7 @@ export function validateSaveEnvelope(
       ducats: Math.round(s.ducats),
       ship: {
         shipId: s.ship.shipId as ShipId,
-        x: s.ship.x,
+        x: s.ship.x + preV4OffsetX,
         y: s.ship.y,
         headingRad: s.ship.headingRad,
         hull: s.ship.hull,

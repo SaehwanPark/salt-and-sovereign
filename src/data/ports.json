@@ -6,14 +6,17 @@
     "regionId": "mediterranean",
     "factionId": "portugal",
     "culture": "포르투갈",
-    "x": 58,
+    "x": 838,
     "y": 438,
     "description": "대서양과 지중해를 잇는 관문. 포도주와 소금이 풍부합니다.",
     "availableShips": [
       "caravel",
       "cog",
       "brigantine",
-      "carrack"
+      "carrack",
+      "frigate",
+      "galleon",
+      "east_indiaman"
     ],
     "market": {
       "salt": {
@@ -55,6 +58,26 @@
         "priceMultiplier": 1.44,
         "targetStock": 28,
         "isOrigin": false
+      },
+      "sugar": {
+        "priceMultiplier": 1.18,
+        "targetStock": 45,
+        "isOrigin": false
+      },
+      "gold": {
+        "priceMultiplier": 1.38,
+        "targetStock": 20,
+        "isOrigin": false
+      },
+      "coffee": {
+        "priceMultiplier": 1.28,
+        "targetStock": 34,
+        "isOrigin": false
+      },
+      "tea": {
+        "priceMultiplier": 1.42,
+        "targetStock": 24,
+        "isOrigin": false
       }
     }
   },
@@ -65,7 +88,7 @@
     "regionId": "mediterranean",
     "factionId": "spain",
     "culture": "카스티야",
-    "x": 168,
+    "x": 948,
     "y": 562,
     "labelPlacement": "bottom",
     "description": "지브롤터 해협 서쪽의 풍요로운 항구. 올리브유 산지로 명성이 높습니다.",
@@ -73,7 +96,9 @@
       "caravel",
       "cog",
       "brigantine",
-      "carrack"
+      "carrack",
+      "frigate",
+      "galleon"
     ],
     "market": {
       "salt": {
@@ -115,6 +140,26 @@
         "priceMultiplier": 1.42,
         "targetStock": 28,
         "isOrigin": false
+      },
+      "sugar": {
+        "priceMultiplier": 1.15,
+        "targetStock": 48,
+        "isOrigin": false
+      },
+      "gold": {
+        "priceMultiplier": 1.4,
+        "targetStock": 20,
+        "isOrigin": false
+      },
+      "coffee": {
+        "priceMultiplier": 1.26,
+        "targetStock": 34,
+        "isOrigin": false
+      },
+      "tea": {
+        "priceMultiplier": 1.4,
+        "targetStock": 24,
+        "isOrigin": false
       }
     }
   },
@@ -125,7 +170,7 @@
     "regionId": "mediterranean",
     "factionId": "spain",
     "culture": "아라곤",
-    "x": 438,
+    "x": 1218,
     "y": 408,
     "description": "따스한 이베리아 동해안 무역항. 비단 직조와 소금이 발달했습니다.",
     "availableShips": [
@@ -173,6 +218,26 @@
         "priceMultiplier": 1.32,
         "targetStock": 32,
         "isOrigin": false
+      },
+      "sugar": {
+        "priceMultiplier": 1.2,
+        "targetStock": 42,
+        "isOrigin": false
+      },
+      "gold": {
+        "priceMultiplier": 1.36,
+        "targetStock": 18,
+        "isOrigin": false
+      },
+      "coffee": {
+        "priceMultiplier": 1.24,
+        "targetStock": 32,
+        "isOrigin": false
+      },
+      "tea": {
+        "priceMultiplier": 1.38,
+        "targetStock": 22,
+        "isOrigin": false
       }
     }
   },
@@ -183,14 +248,15 @@
     "regionId": "mediterranean",
     "factionId": "france",
     "culture": "프랑스",
-    "x": 656,
+    "x": 1436,
     "y": 218,
     "description": "서지중해 북안의 고대 항구. 내륙의 고급 포도주가 모여듭니다.",
     "availableShips": [
       "caravel",
       "cog",
       "brigantine",
-      "carrack"
+      "carrack",
+      "frigate"
     ],
     "market": {
       "salt": {
@@ -232,6 +298,26 @@
         "priceMultiplier": 1.3,
         "targetStock": 32,
         "isOrigin": false
+      },
+      "sugar": {
+        "priceMultiplier": 1.24,
+        "targetStock": 40,
+        "isOrigin": false
+      },
+      "gold": {
+        "priceMultiplier": 1.38,
+        "targetStock": 18,
+        "isOrigin": false
+      },
+      "coffee": {
+        "priceMultiplier": 1.22,
+        "targetStock": 36,
+        "isOrigin": false
+      },
+      "tea": {
+        "priceMultiplier": 1.42,
+        "targetStock": 22,
+        "isOrigin": false
       }
     }
   },
@@ -242,7 +328,7 @@
     "regionId": "mediterranean",
     "factionId": "genoa",
     "culture": "제노바",
-    "x": 798,
+    "x": 1578,
     "y": 156,
     "description": "조선업과 금융이 융성한 해양 공화국. 대형 선박 건조가 가능합니다.",
     "availableShips": [
@@ -250,7 +336,9 @@
       "cog",
       "brigantine",
       "carrack",
-      "galleon"
+      "frigate",
+      "galleon",
+      "east_indiaman"
     ],
     "market": {
       "salt": {
@@ -292,6 +380,26 @@
         "priceMultiplier": 1.22,
         "targetStock": 38,
         "isOrigin": false
+      },
+      "sugar": {
+        "priceMultiplier": 1.28,
+        "targetStock": 40,
+        "isOrigin": false
+      },
+      "gold": {
+        "priceMultiplier": 1.42,
+        "targetStock": 20,
+        "isOrigin": false
+      },
+      "coffee": {
+        "priceMultiplier": 1.2,
+        "targetStock": 38,
+        "isOrigin": false
+      },
+      "tea": {
+        "priceMultiplier": 1.44,
+        "targetStock": 24,
+        "isOrigin": false
       }
     }
   },
@@ -302,7 +410,7 @@
     "regionId": "mediterranean",
     "factionId": "venice",
     "culture": "베네치아",
-    "x": 944,
+    "x": 1724,
     "y": 104,
     "description": "아드리아해의 여왕. 무라노 유리 공예와 조선술의 정점을 자랑합니다.",
     "availableShips": [
@@ -310,7 +418,9 @@
       "cog",
       "brigantine",
       "carrack",
-      "galleon"
+      "frigate",
+      "galleon",
+      "east_indiaman"
     ],
     "market": {
       "salt": {
@@ -352,6 +462,26 @@
         "priceMultiplier": 1.05,
         "targetStock": 48,
         "isOrigin": false
+      },
+      "sugar": {
+        "priceMultiplier": 1.3,
+        "targetStock": 38,
+        "isOrigin": false
+      },
+      "gold": {
+        "priceMultiplier": 1.44,
+        "targetStock": 20,
+        "isOrigin": false
+      },
+      "coffee": {
+        "priceMultiplier": 1.14,
+        "targetStock": 42,
+        "isOrigin": false
+      },
+      "tea": {
+        "priceMultiplier": 1.46,
+        "targetStock": 26,
+        "isOrigin": false
       }
     }
   },
@@ -363,7 +493,7 @@
     "factionId": "free",
     "isFreePort": true,
     "culture": "라구사",
-    "x": 1152,
+    "x": 1932,
     "y": 244,
     "description": "아드리아해 동쪽의 번영한 자유무역항. 선박용 목재가 저렴합니다.",
     "availableShips": [
@@ -412,6 +542,26 @@
         "priceMultiplier": 1.12,
         "targetStock": 42,
         "isOrigin": false
+      },
+      "sugar": {
+        "priceMultiplier": 1.22,
+        "targetStock": 40,
+        "isOrigin": false
+      },
+      "gold": {
+        "priceMultiplier": 1.34,
+        "targetStock": 18,
+        "isOrigin": false
+      },
+      "coffee": {
+        "priceMultiplier": 1.18,
+        "targetStock": 36,
+        "isOrigin": false
+      },
+      "tea": {
+        "priceMultiplier": 1.36,
+        "targetStock": 22,
+        "isOrigin": false
       }
     }
   },
@@ -422,7 +572,7 @@
     "regionId": "mediterranean",
     "factionId": "spain",
     "culture": "나폴리",
-    "x": 1004,
+    "x": 1784,
     "y": 334,
     "description": "티레니아해의 심장부. 비옥한 화산 토양에서 자란 올리브유와 곡물이 모입니다.",
     "availableShips": [
@@ -471,6 +621,26 @@
         "priceMultiplier": 1.18,
         "targetStock": 38,
         "isOrigin": false
+      },
+      "sugar": {
+        "priceMultiplier": 1.24,
+        "targetStock": 42,
+        "isOrigin": false
+      },
+      "gold": {
+        "priceMultiplier": 1.36,
+        "targetStock": 18,
+        "isOrigin": false
+      },
+      "coffee": {
+        "priceMultiplier": 1.18,
+        "targetStock": 36,
+        "isOrigin": false
+      },
+      "tea": {
+        "priceMultiplier": 1.4,
+        "targetStock": 22,
+        "isOrigin": false
       }
     }
   },
@@ -483,7 +653,7 @@
     "isFreePort": true,
     "isOutlawPort": true,
     "culture": "북아프리카",
-    "x": 872,
+    "x": 1652,
     "y": 518,
     "labelPlacement": "bottom",
     "description": "동서 지중해의 길목을 지키는 거점. 곡물과 소금 교역이 활발합니다.",
@@ -532,6 +702,26 @@
         "priceMultiplier": 1.06,
         "targetStock": 46,
         "isOrigin": false
+      },
+      "sugar": {
+        "priceMultiplier": 1.16,
+        "targetStock": 42,
+        "isOrigin": false
+      },
+      "gold": {
+        "priceMultiplier": 1.24,
+        "targetStock": 22,
+        "isOrigin": false
+      },
+      "coffee": {
+        "priceMultiplier": 1.1,
+        "targetStock": 44,
+        "isOrigin": false
+      },
+      "tea": {
+        "priceMultiplier": 1.34,
+        "targetStock": 24,
+        "isOrigin": false
       }
     }
   },
@@ -542,7 +732,7 @@
     "regionId": "mediterranean",
     "factionId": "mamluk",
     "culture": "이집트",
-    "x": 1620,
+    "x": 2400,
     "y": 822,
     "labelPlacement": "bottom",
     "description": "나일강 하구의 대무역항. 동방의 비단과 향신료가 가장 저렴한 곳입니다.",
@@ -551,6 +741,7 @@
       "cog",
       "brigantine",
       "carrack",
+      "frigate",
       "galleon"
     ],
     "market": {
@@ -592,6 +783,1003 @@
       "spices": {
         "priceMultiplier": 0.7,
         "targetStock": 95,
+        "isOrigin": true
+      },
+      "sugar": {
+        "priceMultiplier": 1.22,
+        "targetStock": 42,
+        "isOrigin": false
+      },
+      "gold": {
+        "priceMultiplier": 1.3,
+        "targetStock": 22,
+        "isOrigin": false
+      },
+      "coffee": {
+        "priceMultiplier": 0.72,
+        "targetStock": 92,
+        "isOrigin": true
+      },
+      "tea": {
+        "priceMultiplier": 1.18,
+        "targetStock": 34,
+        "isOrigin": false
+      }
+    }
+  },
+  {
+    "id": "azores",
+    "name": "아조레스",
+    "englishName": "Azores",
+    "regionId": "atlantic",
+    "factionId": "portugal",
+    "culture": "포르투갈",
+    "x": 414,
+    "y": 446,
+    "labelPlacement": "bottom",
+    "description": "유럽과 신대륙 사이 대서양 한복판의 중간 보급항입니다.",
+    "availableShips": [
+      "caravel",
+      "cog",
+      "brigantine",
+      "carrack"
+    ],
+    "market": {
+      "salt": {
+        "priceMultiplier": 0.78,
+        "targetStock": 92,
+        "isOrigin": true
+      },
+      "grain": {
+        "priceMultiplier": 0.96,
+        "targetStock": 72,
+        "isOrigin": false
+      },
+      "timber": {
+        "priceMultiplier": 0.88,
+        "targetStock": 76,
+        "isOrigin": false
+      },
+      "olive_oil": {
+        "priceMultiplier": 1.08,
+        "targetStock": 48,
+        "isOrigin": false
+      },
+      "wine": {
+        "priceMultiplier": 0.84,
+        "targetStock": 78,
+        "isOrigin": false
+      },
+      "glass": {
+        "priceMultiplier": 1.24,
+        "targetStock": 32,
+        "isOrigin": false
+      },
+      "silk": {
+        "priceMultiplier": 1.3,
+        "targetStock": 28,
+        "isOrigin": false
+      },
+      "spices": {
+        "priceMultiplier": 1.34,
+        "targetStock": 28,
+        "isOrigin": false
+      },
+      "sugar": {
+        "priceMultiplier": 0.92,
+        "targetStock": 68,
+        "isOrigin": false
+      },
+      "gold": {
+        "priceMultiplier": 1.32,
+        "targetStock": 20,
+        "isOrigin": false
+      },
+      "coffee": {
+        "priceMultiplier": 1.18,
+        "targetStock": 36,
+        "isOrigin": false
+      },
+      "tea": {
+        "priceMultiplier": 1.38,
+        "targetStock": 22,
+        "isOrigin": false
+      }
+    }
+  },
+  {
+    "id": "madeira",
+    "name": "마데이라",
+    "englishName": "Madeira",
+    "regionId": "atlantic",
+    "factionId": "portugal",
+    "culture": "포르투갈",
+    "x": 642,
+    "y": 638,
+    "labelPlacement": "bottom",
+    "description": "대서양의 진주. 비옥한 화산토에서 생산되는 설탕과 포도주가 유명합니다.",
+    "availableShips": [
+      "caravel",
+      "cog",
+      "brigantine",
+      "carrack",
+      "frigate"
+    ],
+    "market": {
+      "salt": {
+        "priceMultiplier": 1,
+        "targetStock": 60,
+        "isOrigin": false
+      },
+      "grain": {
+        "priceMultiplier": 1.08,
+        "targetStock": 56,
+        "isOrigin": false
+      },
+      "timber": {
+        "priceMultiplier": 1,
+        "targetStock": 55,
+        "isOrigin": false
+      },
+      "olive_oil": {
+        "priceMultiplier": 0.92,
+        "targetStock": 66,
+        "isOrigin": false
+      },
+      "wine": {
+        "priceMultiplier": 0.7,
+        "targetStock": 102,
+        "isOrigin": true
+      },
+      "glass": {
+        "priceMultiplier": 1.24,
+        "targetStock": 34,
+        "isOrigin": false
+      },
+      "silk": {
+        "priceMultiplier": 1.3,
+        "targetStock": 28,
+        "isOrigin": false
+      },
+      "spices": {
+        "priceMultiplier": 1.36,
+        "targetStock": 26,
+        "isOrigin": false
+      },
+      "sugar": {
+        "priceMultiplier": 0.68,
+        "targetStock": 108,
+        "isOrigin": true
+      },
+      "gold": {
+        "priceMultiplier": 1.28,
+        "targetStock": 22,
+        "isOrigin": false
+      },
+      "coffee": {
+        "priceMultiplier": 1.18,
+        "targetStock": 36,
+        "isOrigin": false
+      },
+      "tea": {
+        "priceMultiplier": 1.34,
+        "targetStock": 26,
+        "isOrigin": false
+      }
+    }
+  },
+  {
+    "id": "havana",
+    "name": "아바나",
+    "englishName": "Havana",
+    "regionId": "caribbean",
+    "factionId": "spain",
+    "culture": "에스파냐 식민지",
+    "x": 158,
+    "y": 760,
+    "labelPlacement": "top",
+    "description": "에스파냐 보물 함대가 집결하는 카리브해 최대 거점. 설탕과 목재가 풍부합니다.",
+    "availableShips": [
+      "caravel",
+      "cog",
+      "brigantine",
+      "carrack",
+      "frigate",
+      "galleon"
+    ],
+    "market": {
+      "salt": {
+        "priceMultiplier": 1,
+        "targetStock": 60,
+        "isOrigin": false
+      },
+      "grain": {
+        "priceMultiplier": 1,
+        "targetStock": 60,
+        "isOrigin": false
+      },
+      "timber": {
+        "priceMultiplier": 0.74,
+        "targetStock": 104,
+        "isOrigin": true
+      },
+      "olive_oil": {
+        "priceMultiplier": 1.34,
+        "targetStock": 32,
+        "isOrigin": false
+      },
+      "wine": {
+        "priceMultiplier": 1.36,
+        "targetStock": 30,
+        "isOrigin": false
+      },
+      "glass": {
+        "priceMultiplier": 1.4,
+        "targetStock": 28,
+        "isOrigin": false
+      },
+      "silk": {
+        "priceMultiplier": 1.44,
+        "targetStock": 24,
+        "isOrigin": false
+      },
+      "spices": {
+        "priceMultiplier": 1.34,
+        "targetStock": 28,
+        "isOrigin": false
+      },
+      "sugar": {
+        "priceMultiplier": 0.58,
+        "targetStock": 128,
+        "isOrigin": true
+      },
+      "gold": {
+        "priceMultiplier": 1.34,
+        "targetStock": 20,
+        "isOrigin": false
+      },
+      "coffee": {
+        "priceMultiplier": 0.86,
+        "targetStock": 76,
+        "isOrigin": false
+      },
+      "tea": {
+        "priceMultiplier": 1.42,
+        "targetStock": 24,
+        "isOrigin": false
+      }
+    }
+  },
+  {
+    "id": "port_royal",
+    "name": "포트로열",
+    "englishName": "Port Royal",
+    "regionId": "caribbean",
+    "factionId": "pirates",
+    "isFreePort": true,
+    "isOutlawPort": true,
+    "culture": "카리브 무법항",
+    "x": 242,
+    "y": 916,
+    "labelPlacement": "bottom",
+    "description": "카리브해 해적과 사략선장들이 집결하는 제2의 무법항. 현상수배자도 입항과 사면 거래가 가능합니다.",
+    "availableShips": [
+      "caravel",
+      "cog",
+      "brigantine",
+      "frigate"
+    ],
+    "market": {
+      "salt": {
+        "priceMultiplier": 0.88,
+        "targetStock": 82,
+        "isOrigin": false
+      },
+      "grain": {
+        "priceMultiplier": 1,
+        "targetStock": 60,
+        "isOrigin": false
+      },
+      "timber": {
+        "priceMultiplier": 1,
+        "targetStock": 55,
+        "isOrigin": false
+      },
+      "olive_oil": {
+        "priceMultiplier": 1.08,
+        "targetStock": 48,
+        "isOrigin": false
+      },
+      "wine": {
+        "priceMultiplier": 1.28,
+        "targetStock": 40,
+        "isOrigin": false
+      },
+      "glass": {
+        "priceMultiplier": 1.3,
+        "targetStock": 30,
+        "isOrigin": false
+      },
+      "silk": {
+        "priceMultiplier": 1.36,
+        "targetStock": 26,
+        "isOrigin": false
+      },
+      "spices": {
+        "priceMultiplier": 1.32,
+        "targetStock": 28,
+        "isOrigin": false
+      },
+      "sugar": {
+        "priceMultiplier": 0.64,
+        "targetStock": 112,
+        "isOrigin": true
+      },
+      "gold": {
+        "priceMultiplier": 1.18,
+        "targetStock": 32,
+        "isOrigin": false
+      },
+      "coffee": {
+        "priceMultiplier": 1.18,
+        "targetStock": 36,
+        "isOrigin": false
+      },
+      "tea": {
+        "priceMultiplier": 1.34,
+        "targetStock": 26,
+        "isOrigin": false
+      }
+    }
+  },
+  {
+    "id": "santo_domingo",
+    "name": "산토도밍고",
+    "englishName": "Santo Domingo",
+    "regionId": "caribbean",
+    "factionId": "france",
+    "culture": "프랑스 · 신대륙",
+    "x": 374,
+    "y": 846,
+    "labelPlacement": "right",
+    "description": "히스파니올라 섬의 관문 항구. 사탕수수와 커피 교역으로 번영하고 있습니다.",
+    "availableShips": [
+      "caravel",
+      "cog",
+      "brigantine",
+      "carrack"
+    ],
+    "market": {
+      "salt": {
+        "priceMultiplier": 1,
+        "targetStock": 60,
+        "isOrigin": false
+      },
+      "grain": {
+        "priceMultiplier": 1,
+        "targetStock": 60,
+        "isOrigin": false
+      },
+      "timber": {
+        "priceMultiplier": 1,
+        "targetStock": 55,
+        "isOrigin": false
+      },
+      "olive_oil": {
+        "priceMultiplier": 1.3,
+        "targetStock": 34,
+        "isOrigin": false
+      },
+      "wine": {
+        "priceMultiplier": 1.32,
+        "targetStock": 32,
+        "isOrigin": false
+      },
+      "glass": {
+        "priceMultiplier": 1.36,
+        "targetStock": 28,
+        "isOrigin": false
+      },
+      "silk": {
+        "priceMultiplier": 1.4,
+        "targetStock": 24,
+        "isOrigin": false
+      },
+      "spices": {
+        "priceMultiplier": 1.34,
+        "targetStock": 28,
+        "isOrigin": false
+      },
+      "sugar": {
+        "priceMultiplier": 0.62,
+        "targetStock": 118,
+        "isOrigin": true
+      },
+      "gold": {
+        "priceMultiplier": 1.34,
+        "targetStock": 20,
+        "isOrigin": false
+      },
+      "coffee": {
+        "priceMultiplier": 0.78,
+        "targetStock": 88,
+        "isOrigin": true
+      },
+      "tea": {
+        "priceMultiplier": 1.34,
+        "targetStock": 26,
+        "isOrigin": false
+      }
+    }
+  },
+  {
+    "id": "cape_verde",
+    "name": "카보베르데",
+    "englishName": "Cape Verde",
+    "regionId": "west_africa",
+    "factionId": "portugal",
+    "culture": "포르투갈 · 서아프리카",
+    "x": 716,
+    "y": 1022,
+    "labelPlacement": "left",
+    "description": "서아프리카 원양 항해의 첫 전초기지. 소금과 곡물 보급에 최적입니다.",
+    "availableShips": [
+      "caravel",
+      "cog",
+      "brigantine",
+      "carrack"
+    ],
+    "market": {
+      "salt": {
+        "priceMultiplier": 0.62,
+        "targetStock": 120,
+        "isOrigin": true
+      },
+      "grain": {
+        "priceMultiplier": 0.78,
+        "targetStock": 92,
+        "isOrigin": false
+      },
+      "timber": {
+        "priceMultiplier": 1,
+        "targetStock": 55,
+        "isOrigin": false
+      },
+      "olive_oil": {
+        "priceMultiplier": 1.08,
+        "targetStock": 48,
+        "isOrigin": false
+      },
+      "wine": {
+        "priceMultiplier": 1.24,
+        "targetStock": 36,
+        "isOrigin": false
+      },
+      "glass": {
+        "priceMultiplier": 1.34,
+        "targetStock": 28,
+        "isOrigin": false
+      },
+      "silk": {
+        "priceMultiplier": 1.38,
+        "targetStock": 24,
+        "isOrigin": false
+      },
+      "spices": {
+        "priceMultiplier": 1.34,
+        "targetStock": 28,
+        "isOrigin": false
+      },
+      "sugar": {
+        "priceMultiplier": 0.84,
+        "targetStock": 76,
+        "isOrigin": false
+      },
+      "gold": {
+        "priceMultiplier": 0.96,
+        "targetStock": 42,
+        "isOrigin": false
+      },
+      "coffee": {
+        "priceMultiplier": 1.18,
+        "targetStock": 36,
+        "isOrigin": false
+      },
+      "tea": {
+        "priceMultiplier": 1.34,
+        "targetStock": 26,
+        "isOrigin": false
+      }
+    }
+  },
+  {
+    "id": "elmina",
+    "name": "엘미나",
+    "englishName": "Elmina",
+    "regionId": "west_africa",
+    "factionId": "portugal",
+    "culture": "황금 해안",
+    "x": 970,
+    "y": 1126,
+    "labelPlacement": "bottom",
+    "description": "기니만의 황금 요새. 아프리카 내륙에서 모이는 순도 높은 사금의 원산지입니다.",
+    "availableShips": [
+      "caravel",
+      "cog",
+      "brigantine",
+      "carrack"
+    ],
+    "market": {
+      "salt": {
+        "priceMultiplier": 1.22,
+        "targetStock": 46,
+        "isOrigin": false
+      },
+      "grain": {
+        "priceMultiplier": 1,
+        "targetStock": 60,
+        "isOrigin": false
+      },
+      "timber": {
+        "priceMultiplier": 0.78,
+        "targetStock": 90,
+        "isOrigin": true
+      },
+      "olive_oil": {
+        "priceMultiplier": 1.26,
+        "targetStock": 38,
+        "isOrigin": false
+      },
+      "wine": {
+        "priceMultiplier": 1.32,
+        "targetStock": 34,
+        "isOrigin": false
+      },
+      "glass": {
+        "priceMultiplier": 1.4,
+        "targetStock": 28,
+        "isOrigin": false
+      },
+      "silk": {
+        "priceMultiplier": 1.38,
+        "targetStock": 26,
+        "isOrigin": false
+      },
+      "spices": {
+        "priceMultiplier": 1.34,
+        "targetStock": 28,
+        "isOrigin": false
+      },
+      "sugar": {
+        "priceMultiplier": 1.16,
+        "targetStock": 42,
+        "isOrigin": false
+      },
+      "gold": {
+        "priceMultiplier": 0.56,
+        "targetStock": 68,
+        "isOrigin": true
+      },
+      "coffee": {
+        "priceMultiplier": 1.18,
+        "targetStock": 36,
+        "isOrigin": false
+      },
+      "tea": {
+        "priceMultiplier": 1.34,
+        "targetStock": 26,
+        "isOrigin": false
+      }
+    }
+  },
+  {
+    "id": "cape_town",
+    "name": "케이프타운",
+    "englishName": "Cape Town",
+    "regionId": "west_africa",
+    "factionId": "free",
+    "isFreePort": true,
+    "isOutlawPort": false,
+    "culture": "자유 보급항",
+    "x": 1278,
+    "y": 1428,
+    "labelPlacement": "bottom",
+    "description": "대서양과 인도양이 만나는 희망봉의 중립 자유항. 원양 항해 함대의 생명선이자 사면 중개지입니다.",
+    "availableShips": [
+      "caravel",
+      "cog",
+      "brigantine",
+      "carrack",
+      "frigate"
+    ],
+    "market": {
+      "salt": {
+        "priceMultiplier": 1,
+        "targetStock": 60,
+        "isOrigin": false
+      },
+      "grain": {
+        "priceMultiplier": 0.74,
+        "targetStock": 108,
+        "isOrigin": true
+      },
+      "timber": {
+        "priceMultiplier": 0.86,
+        "targetStock": 84,
+        "isOrigin": false
+      },
+      "olive_oil": {
+        "priceMultiplier": 1.08,
+        "targetStock": 48,
+        "isOrigin": false
+      },
+      "wine": {
+        "priceMultiplier": 0.88,
+        "targetStock": 82,
+        "isOrigin": false
+      },
+      "glass": {
+        "priceMultiplier": 1.3,
+        "targetStock": 30,
+        "isOrigin": false
+      },
+      "silk": {
+        "priceMultiplier": 1.28,
+        "targetStock": 30,
+        "isOrigin": false
+      },
+      "spices": {
+        "priceMultiplier": 1.12,
+        "targetStock": 42,
+        "isOrigin": false
+      },
+      "sugar": {
+        "priceMultiplier": 1.16,
+        "targetStock": 42,
+        "isOrigin": false
+      },
+      "gold": {
+        "priceMultiplier": 0.88,
+        "targetStock": 36,
+        "isOrigin": false
+      },
+      "coffee": {
+        "priceMultiplier": 1.18,
+        "targetStock": 36,
+        "isOrigin": false
+      },
+      "tea": {
+        "priceMultiplier": 1.14,
+        "targetStock": 40,
+        "isOrigin": false
+      }
+    }
+  },
+  {
+    "id": "zanzibar",
+    "name": "잔지바르",
+    "englishName": "Zanzibar",
+    "regionId": "indian_ocean",
+    "factionId": "mamluk",
+    "culture": "스와힐리 · 이집트권",
+    "x": 1712,
+    "y": 1126,
+    "labelPlacement": "left",
+    "description": "동아프리카 계절풍 교역의 중심. 정향과 향신료, 커피가 넘쳐납니다.",
+    "availableShips": [
+      "caravel",
+      "cog",
+      "brigantine",
+      "carrack"
+    ],
+    "market": {
+      "salt": {
+        "priceMultiplier": 1,
+        "targetStock": 60,
+        "isOrigin": false
+      },
+      "grain": {
+        "priceMultiplier": 1,
+        "targetStock": 60,
+        "isOrigin": false
+      },
+      "timber": {
+        "priceMultiplier": 1,
+        "targetStock": 55,
+        "isOrigin": false
+      },
+      "olive_oil": {
+        "priceMultiplier": 1.32,
+        "targetStock": 32,
+        "isOrigin": false
+      },
+      "wine": {
+        "priceMultiplier": 1.36,
+        "targetStock": 28,
+        "isOrigin": false
+      },
+      "glass": {
+        "priceMultiplier": 1.38,
+        "targetStock": 28,
+        "isOrigin": false
+      },
+      "silk": {
+        "priceMultiplier": 1.3,
+        "targetStock": 28,
+        "isOrigin": false
+      },
+      "spices": {
+        "priceMultiplier": 0.68,
+        "targetStock": 92,
+        "isOrigin": true
+      },
+      "sugar": {
+        "priceMultiplier": 1.16,
+        "targetStock": 42,
+        "isOrigin": false
+      },
+      "gold": {
+        "priceMultiplier": 0.78,
+        "targetStock": 44,
+        "isOrigin": false
+      },
+      "coffee": {
+        "priceMultiplier": 0.66,
+        "targetStock": 98,
+        "isOrigin": true
+      },
+      "tea": {
+        "priceMultiplier": 0.96,
+        "targetStock": 56,
+        "isOrigin": false
+      }
+    }
+  },
+  {
+    "id": "hormuz",
+    "name": "호르무즈",
+    "englishName": "Hormuz",
+    "regionId": "indian_ocean",
+    "factionId": "mamluk",
+    "culture": "페르시아만",
+    "x": 2254,
+    "y": 896,
+    "labelPlacement": "bottom",
+    "description": "인도양과 아라비아 대상로를 연결하는 황금 해협의 요새 항구입니다.",
+    "availableShips": [
+      "caravel",
+      "cog",
+      "brigantine",
+      "carrack",
+      "frigate"
+    ],
+    "market": {
+      "salt": {
+        "priceMultiplier": 1,
+        "targetStock": 60,
+        "isOrigin": false
+      },
+      "grain": {
+        "priceMultiplier": 1,
+        "targetStock": 60,
+        "isOrigin": false
+      },
+      "timber": {
+        "priceMultiplier": 1,
+        "targetStock": 55,
+        "isOrigin": false
+      },
+      "olive_oil": {
+        "priceMultiplier": 1.36,
+        "targetStock": 30,
+        "isOrigin": false
+      },
+      "wine": {
+        "priceMultiplier": 1.4,
+        "targetStock": 26,
+        "isOrigin": false
+      },
+      "glass": {
+        "priceMultiplier": 1.34,
+        "targetStock": 30,
+        "isOrigin": false
+      },
+      "silk": {
+        "priceMultiplier": 0.72,
+        "targetStock": 88,
+        "isOrigin": true
+      },
+      "spices": {
+        "priceMultiplier": 0.78,
+        "targetStock": 78,
+        "isOrigin": false
+      },
+      "sugar": {
+        "priceMultiplier": 1.16,
+        "targetStock": 42,
+        "isOrigin": false
+      },
+      "gold": {
+        "priceMultiplier": 1.34,
+        "targetStock": 20,
+        "isOrigin": false
+      },
+      "coffee": {
+        "priceMultiplier": 0.6,
+        "targetStock": 112,
+        "isOrigin": true
+      },
+      "tea": {
+        "priceMultiplier": 0.9,
+        "targetStock": 62,
+        "isOrigin": false
+      }
+    }
+  },
+  {
+    "id": "goa",
+    "name": "고아",
+    "englishName": "Goa",
+    "regionId": "indian_ocean",
+    "factionId": "portugal",
+    "culture": "포르투갈 · 인도",
+    "x": 2436,
+    "y": 1084,
+    "labelPlacement": "left",
+    "description": "포르투갈 동인도 함대의 총독부 거점. 동인도 무역선 건조가 가능합니다.",
+    "availableShips": [
+      "caravel",
+      "cog",
+      "brigantine",
+      "carrack",
+      "frigate",
+      "galleon",
+      "east_indiaman"
+    ],
+    "market": {
+      "salt": {
+        "priceMultiplier": 1,
+        "targetStock": 60,
+        "isOrigin": false
+      },
+      "grain": {
+        "priceMultiplier": 1,
+        "targetStock": 60,
+        "isOrigin": false
+      },
+      "timber": {
+        "priceMultiplier": 1,
+        "targetStock": 55,
+        "isOrigin": false
+      },
+      "olive_oil": {
+        "priceMultiplier": 1.38,
+        "targetStock": 28,
+        "isOrigin": false
+      },
+      "wine": {
+        "priceMultiplier": 1.42,
+        "targetStock": 26,
+        "isOrigin": false
+      },
+      "glass": {
+        "priceMultiplier": 1.44,
+        "targetStock": 24,
+        "isOrigin": false
+      },
+      "silk": {
+        "priceMultiplier": 0.68,
+        "targetStock": 96,
+        "isOrigin": true
+      },
+      "spices": {
+        "priceMultiplier": 0.58,
+        "targetStock": 120,
+        "isOrigin": true
+      },
+      "sugar": {
+        "priceMultiplier": 1.16,
+        "targetStock": 42,
+        "isOrigin": false
+      },
+      "gold": {
+        "priceMultiplier": 1.24,
+        "targetStock": 26,
+        "isOrigin": false
+      },
+      "coffee": {
+        "priceMultiplier": 0.88,
+        "targetStock": 68,
+        "isOrigin": false
+      },
+      "tea": {
+        "priceMultiplier": 0.72,
+        "targetStock": 86,
+        "isOrigin": true
+      }
+    }
+  },
+  {
+    "id": "calicut",
+    "name": "캘리컷",
+    "englishName": "Calicut",
+    "regionId": "indian_ocean",
+    "factionId": "free",
+    "isFreePort": true,
+    "isOutlawPort": false,
+    "culture": "자유 무역항 · 말라바르",
+    "x": 2476,
+    "y": 1198,
+    "labelPlacement": "left",
+    "description": "후추와 홍차, 비단이 산처럼 쌓이는 인도양 최대의 자유 무역항입니다.",
+    "availableShips": [
+      "caravel",
+      "cog",
+      "brigantine",
+      "carrack",
+      "frigate",
+      "galleon",
+      "east_indiaman"
+    ],
+    "market": {
+      "salt": {
+        "priceMultiplier": 1,
+        "targetStock": 60,
+        "isOrigin": false
+      },
+      "grain": {
+        "priceMultiplier": 1,
+        "targetStock": 60,
+        "isOrigin": false
+      },
+      "timber": {
+        "priceMultiplier": 1,
+        "targetStock": 55,
+        "isOrigin": false
+      },
+      "olive_oil": {
+        "priceMultiplier": 1.42,
+        "targetStock": 26,
+        "isOrigin": false
+      },
+      "wine": {
+        "priceMultiplier": 1.44,
+        "targetStock": 24,
+        "isOrigin": false
+      },
+      "glass": {
+        "priceMultiplier": 1.48,
+        "targetStock": 22,
+        "isOrigin": false
+      },
+      "silk": {
+        "priceMultiplier": 0.64,
+        "targetStock": 104,
+        "isOrigin": true
+      },
+      "spices": {
+        "priceMultiplier": 0.54,
+        "targetStock": 132,
+        "isOrigin": true
+      },
+      "sugar": {
+        "priceMultiplier": 1.18,
+        "targetStock": 42,
+        "isOrigin": false
+      },
+      "gold": {
+        "priceMultiplier": 1.28,
+        "targetStock": 24,
+        "isOrigin": false
+      },
+      "coffee": {
+        "priceMultiplier": 1.18,
+        "targetStock": 36,
+        "isOrigin": false
+      },
+      "tea": {
+        "priceMultiplier": 0.6,
+        "targetStock": 118,
         "isOrigin": true
       }
     }

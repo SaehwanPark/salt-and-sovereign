@@ -2,168 +2,420 @@
   "nodes": [
     {
       "id": "wp_lisbon",
-      "x": 58,
+      "x": 838,
       "y": 438,
       "portId": "lisbon"
     },
     {
       "id": "wp_seville",
-      "x": 168,
+      "x": 948,
       "y": 562,
       "portId": "seville"
     },
     {
       "id": "wp_valencia",
-      "x": 438,
+      "x": 1218,
       "y": 408,
       "portId": "valencia"
     },
     {
       "id": "wp_marseille",
-      "x": 656,
+      "x": 1436,
       "y": 218,
       "portId": "marseille"
     },
     {
       "id": "wp_genoa",
-      "x": 798,
+      "x": 1578,
       "y": 156,
       "portId": "genoa"
     },
     {
       "id": "wp_venice",
-      "x": 944,
+      "x": 1724,
       "y": 104,
       "portId": "venice"
     },
     {
       "id": "wp_ragusa",
-      "x": 1152,
+      "x": 1932,
       "y": 244,
       "portId": "ragusa"
     },
     {
       "id": "wp_naples",
-      "x": 1004,
+      "x": 1784,
       "y": 334,
       "portId": "naples"
     },
     {
       "id": "wp_tunis",
-      "x": 872,
+      "x": 1652,
       "y": 518,
       "portId": "tunis"
     },
     {
       "id": "wp_alexandria",
-      "x": 1620,
+      "x": 2400,
       "y": 822,
       "portId": "alexandria"
     },
     {
       "id": "sea_st_vincent",
-      "x": 48,
+      "x": 828,
       "y": 572
     },
     {
       "id": "sea_gibraltar_w",
-      "x": 195,
+      "x": 975,
       "y": 588
     },
     {
       "id": "sea_gibraltar_e",
-      "x": 262,
+      "x": 1042,
       "y": 588
     },
     {
       "id": "sea_alboran",
-      "x": 410,
+      "x": 1190,
       "y": 560
     },
     {
       "id": "sea_balearic",
-      "x": 528,
+      "x": 1308,
       "y": 360
     },
     {
       "id": "sea_lion_gulf",
-      "x": 640,
+      "x": 1420,
       "y": 292
     },
     {
       "id": "sea_ligurian",
-      "x": 764,
+      "x": 1544,
       "y": 214
     },
     {
       "id": "sea_corsica_n",
-      "x": 835,
+      "x": 1615,
       "y": 196
     },
     {
       "id": "sea_tyrrhenian",
-      "x": 918,
+      "x": 1698,
       "y": 374
     },
     {
       "id": "sea_sardinia_w",
-      "x": 706,
+      "x": 1486,
       "y": 384
     },
     {
       "id": "sea_sardinia_s",
-      "x": 770,
+      "x": 1550,
       "y": 488
     },
     {
       "id": "sea_sicily_w",
-      "x": 915,
+      "x": 1695,
       "y": 488
     },
     {
       "id": "sea_sicily_s",
-      "x": 1032,
+      "x": 1812,
       "y": 570
     },
     {
       "id": "sea_ionian",
-      "x": 1168,
+      "x": 1948,
       "y": 524
     },
     {
       "id": "sea_otranto",
-      "x": 1200,
+      "x": 1980,
       "y": 356
     },
     {
       "id": "sea_adriatic_mid",
-      "x": 1084,
+      "x": 1864,
       "y": 214
     },
     {
       "id": "sea_crete_w",
-      "x": 1316,
+      "x": 2096,
       "y": 632
     },
     {
       "id": "sea_crete_s",
-      "x": 1468,
+      "x": 2248,
       "y": 686
     },
     {
       "id": "sea_levant_sw",
-      "x": 1568,
+      "x": 2348,
       "y": 760
     },
     {
       "id": "sea_alicante",
-      "x": 486,
+      "x": 1266,
       "y": 478
     },
     {
       "id": "sea_tunis_n",
-      "x": 856,
+      "x": 1636,
       "y": 494
+    },
+    {
+      "id": "wp_azores",
+      "x": 414,
+      "y": 446,
+      "portId": "azores"
+    },
+    {
+      "id": "wp_madeira",
+      "x": 642,
+      "y": 638,
+      "portId": "madeira"
+    },
+    {
+      "id": "wp_havana",
+      "x": 158,
+      "y": 760,
+      "portId": "havana"
+    },
+    {
+      "id": "wp_port_royal",
+      "x": 242,
+      "y": 916,
+      "portId": "port_royal"
+    },
+    {
+      "id": "wp_santo_domingo",
+      "x": 374,
+      "y": 846,
+      "portId": "santo_domingo"
+    },
+    {
+      "id": "wp_cape_verde",
+      "x": 716,
+      "y": 1022,
+      "portId": "cape_verde"
+    },
+    {
+      "id": "wp_elmina",
+      "x": 970,
+      "y": 1126,
+      "portId": "elmina"
+    },
+    {
+      "id": "wp_cape_town",
+      "x": 1278,
+      "y": 1428,
+      "portId": "cape_town"
+    },
+    {
+      "id": "wp_zanzibar",
+      "x": 1712,
+      "y": 1126,
+      "portId": "zanzibar"
+    },
+    {
+      "id": "wp_hormuz",
+      "x": 2254,
+      "y": 896,
+      "portId": "hormuz"
+    },
+    {
+      "id": "wp_goa",
+      "x": 2436,
+      "y": 1084,
+      "portId": "goa"
+    },
+    {
+      "id": "wp_calicut",
+      "x": 2476,
+      "y": 1198,
+      "portId": "calicut"
+    },
+    {
+      "id": "sea_atl_lisbon",
+      "x": 760,
+      "y": 448
+    },
+    {
+      "id": "sea_atl_north",
+      "x": 560,
+      "y": 360
+    },
+    {
+      "id": "sea_atl_azores_e",
+      "x": 486,
+      "y": 458
+    },
+    {
+      "id": "sea_atl_azores_w",
+      "x": 300,
+      "y": 495
+    },
+    {
+      "id": "sea_atl_mid_w",
+      "x": 245,
+      "y": 660
+    },
+    {
+      "id": "sea_atl_mid_sw",
+      "x": 465,
+      "y": 645
+    },
+    {
+      "id": "sea_atl_madeira_e",
+      "x": 720,
+      "y": 645
+    },
+    {
+      "id": "sea_atl_gibraltar_out",
+      "x": 790,
+      "y": 615
+    },
+    {
+      "id": "sea_carib_n",
+      "x": 322,
+      "y": 742
+    },
+    {
+      "id": "sea_carib_cuba_n",
+      "x": 230,
+      "y": 720
+    },
+    {
+      "id": "sea_carib_windward",
+      "x": 298,
+      "y": 832
+    },
+    {
+      "id": "sea_jamaica_e",
+      "x": 298,
+      "y": 896
+    },
+    {
+      "id": "sea_carib_e",
+      "x": 462,
+      "y": 838
+    },
+    {
+      "id": "sea_carib_s",
+      "x": 352,
+      "y": 948
+    },
+    {
+      "id": "sea_carib_w",
+      "x": 112,
+      "y": 862
+    },
+    {
+      "id": "sea_carib_havana_w",
+      "x": 108,
+      "y": 760
+    },
+    {
+      "id": "sea_canary_s",
+      "x": 648,
+      "y": 795
+    },
+    {
+      "id": "sea_cv_north",
+      "x": 660,
+      "y": 940
+    },
+    {
+      "id": "sea_cv_south",
+      "x": 735,
+      "y": 1118
+    },
+    {
+      "id": "sea_guinea_w",
+      "x": 860,
+      "y": 1168
+    },
+    {
+      "id": "sea_guinea_s",
+      "x": 1015,
+      "y": 1205
+    },
+    {
+      "id": "sea_angola",
+      "x": 1055,
+      "y": 1320
+    },
+    {
+      "id": "sea_cape_w",
+      "x": 1155,
+      "y": 1445
+    },
+    {
+      "id": "sea_cape_e",
+      "x": 1412,
+      "y": 1440
+    },
+    {
+      "id": "sea_mozambique_s",
+      "x": 1580,
+      "y": 1345
+    },
+    {
+      "id": "sea_madagascar_s",
+      "x": 1720,
+      "y": 1448
+    },
+    {
+      "id": "sea_mozambique_n",
+      "x": 1645,
+      "y": 1225
+    },
+    {
+      "id": "sea_indian_mid",
+      "x": 1965,
+      "y": 1280
+    },
+    {
+      "id": "sea_indian_s",
+      "x": 1890,
+      "y": 1438
+    },
+    {
+      "id": "sea_arabian_w",
+      "x": 1930,
+      "y": 1085
+    },
+    {
+      "id": "sea_arabian_n",
+      "x": 2150,
+      "y": 995
+    },
+    {
+      "id": "sea_hormuz_s",
+      "x": 2268,
+      "y": 948
+    },
+    {
+      "id": "sea_india_w",
+      "x": 2368,
+      "y": 1068
+    },
+    {
+      "id": "sea_india_sw",
+      "x": 2425,
+      "y": 1228
+    },
+    {
+      "id": "sea_comorin_s",
+      "x": 2560,
+      "y": 1348
+    },
+    {
+      "id": "sea_arabian_mid",
+      "x": 2180,
+      "y": 1175
     }
   ],
   "edges": [
@@ -326,6 +578,302 @@
     {
       "from": "sea_alicante",
       "to": "sea_balearic"
+    },
+    {
+      "from": "wp_lisbon",
+      "to": "sea_atl_lisbon"
+    },
+    {
+      "from": "sea_atl_lisbon",
+      "to": "sea_atl_north"
+    },
+    {
+      "from": "sea_atl_lisbon",
+      "to": "sea_atl_madeira_e"
+    },
+    {
+      "from": "sea_atl_lisbon",
+      "to": "sea_st_vincent"
+    },
+    {
+      "from": "sea_st_vincent",
+      "to": "sea_atl_gibraltar_out"
+    },
+    {
+      "from": "sea_gibraltar_w",
+      "to": "sea_atl_gibraltar_out"
+    },
+    {
+      "from": "sea_atl_gibraltar_out",
+      "to": "sea_atl_madeira_e"
+    },
+    {
+      "from": "sea_atl_madeira_e",
+      "to": "wp_madeira"
+    },
+    {
+      "from": "sea_atl_north",
+      "to": "sea_atl_azores_e"
+    },
+    {
+      "from": "sea_atl_azores_e",
+      "to": "wp_azores"
+    },
+    {
+      "from": "wp_azores",
+      "to": "sea_atl_azores_w"
+    },
+    {
+      "from": "wp_azores",
+      "to": "sea_atl_mid_sw"
+    },
+    {
+      "from": "wp_madeira",
+      "to": "sea_atl_mid_sw"
+    },
+    {
+      "from": "sea_atl_madeira_e",
+      "to": "sea_canary_s"
+    },
+    {
+      "from": "wp_madeira",
+      "to": "sea_canary_s"
+    },
+    {
+      "from": "sea_atl_azores_w",
+      "to": "sea_atl_mid_w"
+    },
+    {
+      "from": "sea_atl_mid_w",
+      "to": "sea_carib_cuba_n"
+    },
+    {
+      "from": "sea_atl_mid_w",
+      "to": "sea_carib_n"
+    },
+    {
+      "from": "sea_atl_mid_sw",
+      "to": "sea_carib_n"
+    },
+    {
+      "from": "sea_atl_mid_sw",
+      "to": "sea_carib_e"
+    },
+    {
+      "from": "sea_carib_cuba_n",
+      "to": "wp_havana"
+    },
+    {
+      "from": "sea_carib_cuba_n",
+      "to": "sea_carib_n"
+    },
+    {
+      "from": "wp_havana",
+      "to": "sea_carib_havana_w"
+    },
+    {
+      "from": "sea_carib_havana_w",
+      "to": "sea_carib_w"
+    },
+    {
+      "from": "sea_carib_w",
+      "to": "wp_port_royal"
+    },
+    {
+      "from": "sea_carib_n",
+      "to": "sea_carib_windward"
+    },
+    {
+      "from": "sea_carib_n",
+      "to": "sea_carib_e"
+    },
+    {
+      "from": "sea_carib_e",
+      "to": "wp_santo_domingo"
+    },
+    {
+      "from": "sea_carib_windward",
+      "to": "sea_jamaica_e"
+    },
+    {
+      "from": "sea_jamaica_e",
+      "to": "wp_port_royal"
+    },
+    {
+      "from": "sea_jamaica_e",
+      "to": "sea_carib_s"
+    },
+    {
+      "from": "sea_carib_windward",
+      "to": "wp_santo_domingo"
+    },
+    {
+      "from": "wp_port_royal",
+      "to": "sea_carib_s"
+    },
+    {
+      "from": "wp_santo_domingo",
+      "to": "sea_carib_s"
+    },
+    {
+      "from": "sea_carib_e",
+      "to": "sea_carib_s"
+    },
+    {
+      "from": "sea_carib_e",
+      "to": "sea_cv_north"
+    },
+    {
+      "from": "sea_carib_s",
+      "to": "sea_cv_south"
+    },
+    {
+      "from": "sea_canary_s",
+      "to": "sea_cv_north"
+    },
+    {
+      "from": "sea_cv_north",
+      "to": "wp_cape_verde"
+    },
+    {
+      "from": "wp_cape_verde",
+      "to": "sea_cv_south"
+    },
+    {
+      "from": "sea_cv_south",
+      "to": "sea_guinea_w"
+    },
+    {
+      "from": "sea_guinea_w",
+      "to": "wp_elmina"
+    },
+    {
+      "from": "sea_guinea_w",
+      "to": "sea_guinea_s"
+    },
+    {
+      "from": "wp_elmina",
+      "to": "sea_guinea_s"
+    },
+    {
+      "from": "sea_guinea_s",
+      "to": "sea_angola"
+    },
+    {
+      "from": "sea_angola",
+      "to": "sea_cape_w"
+    },
+    {
+      "from": "sea_cape_w",
+      "to": "wp_cape_town"
+    },
+    {
+      "from": "wp_cape_town",
+      "to": "sea_cape_e"
+    },
+    {
+      "from": "sea_cape_e",
+      "to": "sea_mozambique_s"
+    },
+    {
+      "from": "sea_cape_e",
+      "to": "sea_indian_s"
+    },
+    {
+      "from": "sea_mozambique_s",
+      "to": "sea_mozambique_n"
+    },
+    {
+      "from": "sea_mozambique_n",
+      "to": "wp_zanzibar"
+    },
+    {
+      "from": "sea_indian_s",
+      "to": "sea_indian_mid"
+    },
+    {
+      "from": "sea_mozambique_s",
+      "to": "sea_madagascar_s"
+    },
+    {
+      "from": "sea_madagascar_s",
+      "to": "sea_indian_s"
+    },
+    {
+      "from": "sea_cape_e",
+      "to": "sea_madagascar_s"
+    },
+    {
+      "from": "wp_zanzibar",
+      "to": "sea_arabian_w"
+    },
+    {
+      "from": "wp_zanzibar",
+      "to": "sea_indian_mid"
+    },
+    {
+      "from": "sea_indian_mid",
+      "to": "sea_arabian_w"
+    },
+    {
+      "from": "sea_indian_mid",
+      "to": "sea_arabian_mid"
+    },
+    {
+      "from": "sea_arabian_w",
+      "to": "sea_arabian_n"
+    },
+    {
+      "from": "sea_arabian_w",
+      "to": "sea_arabian_mid"
+    },
+    {
+      "from": "sea_arabian_n",
+      "to": "sea_hormuz_s"
+    },
+    {
+      "from": "sea_hormuz_s",
+      "to": "wp_hormuz"
+    },
+    {
+      "from": "sea_hormuz_s",
+      "to": "sea_india_w"
+    },
+    {
+      "from": "sea_arabian_n",
+      "to": "sea_india_w"
+    },
+    {
+      "from": "sea_arabian_mid",
+      "to": "sea_india_w"
+    },
+    {
+      "from": "sea_arabian_mid",
+      "to": "sea_india_sw"
+    },
+    {
+      "from": "sea_india_w",
+      "to": "wp_goa"
+    },
+    {
+      "from": "wp_goa",
+      "to": "sea_india_sw"
+    },
+    {
+      "from": "sea_india_sw",
+      "to": "wp_calicut"
+    },
+    {
+      "from": "wp_calicut",
+      "to": "sea_comorin_s"
+    },
+    {
+      "from": "sea_indian_mid",
+      "to": "sea_comorin_s"
+    },
+    {
+      "from": "sea_indian_s",
+      "to": "sea_comorin_s"
     }
   ]
 }

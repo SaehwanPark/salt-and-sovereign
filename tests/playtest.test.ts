@@ -49,7 +49,11 @@ describe('PlaytestSession', () => {
     expect(buy.ok).toBe(true);
     expect(buy.observation.ship.usedCargo).toBe(10);
 
-    const sail = session.sailToPort('valencia' as PortId, { maxDays: 30, stopOnLowSupplyDays: 0 });
+    const sail = session.sailToPort('valencia' as PortId, {
+      maxDays: 30,
+      stopOnLowSupplyDays: 0,
+      autoAvoidEncounters: true,
+    });
     expect(sail.ok).toBe(true);
     expect(sail.details?.arrivedPortId).toBe('valencia');
     expect(sail.observation.status.kind).toBe('docked');
@@ -104,7 +108,7 @@ describe('PlaytestSession', () => {
     expect(currentOffer?.netCost).toBe(0);
     expect(currentOffer?.affordable).toBe(false);
 
-    const inland = session.sailToPoint(250, 350);
+    const inland = session.sailToPoint(1030, 350);
     expect(inland.ok).toBe(false);
     expect(inland.error).toBe('LAND_BLOCKED');
     expect(inland.observation.status.kind).toBe('docked');
