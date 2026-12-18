@@ -1,0 +1,123 @@
+@import "tailwindcss";
+
+:root {
+  --navy-deep: #0b1c2c;
+  --navy-panel: rgba(13, 30, 46, 0.92);
+  --navy-border: #8d7344;
+  --gold-bright: #e9c46a;
+  --gold-mid: #c89f52;
+  --gold-dim: #7f6537;
+  --parchment-bg: #f1e5ca;
+  --parchment-dark: #dfd0ae;
+  --parchment-edge: #b49b6b;
+  --ink-dark: #281e12;
+  --ink-muted: #5d4b33;
+  --profit-green: #246b42;
+  --loss-red: #9b2c2c;
+}
+
+html,
+body,
+#root {
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  font-family: "Noto Sans KR", system-ui, -apple-system, sans-serif;
+  background-color: var(--navy-deep);
+}
+
+.font-display {
+  font-family: "Cinzel", "Noto Serif KR", Georgia, serif;
+}
+
+.font-serif-kr {
+  font-family: "Noto Serif KR", Georgia, serif;
+}
+
+.nautical-hud {
+  background: linear-gradient(180deg, rgba(16, 36, 56, 0.94) 0%, rgba(10, 24, 38, 0.94) 100%);
+  border: 1px solid rgba(200, 159, 82, 0.52);
+  box-shadow:
+    0 8px 24px rgba(0, 0, 0, 0.42),
+    inset 0 1px 0 rgba(233, 196, 106, 0.25);
+  backdrop-filter: blur(8px);
+}
+
+.parchment-panel {
+  background:
+    radial-gradient(circle at 18% 12%, rgba(255, 250, 236, 0.65), transparent 55%),
+    linear-gradient(160deg, #f5ebd4 0%, #eadbb9 55%, #e2cea1 100%);
+  color: var(--ink-dark);
+  border: 2px solid #8a6d3b;
+  box-shadow:
+    0 22px 60px rgba(3, 12, 22, 0.68),
+    inset 0 0 0 1px rgba(255, 246, 220, 0.72),
+    inset 0 0 28px rgba(138, 104, 52, 0.18);
+}
+
+.parchment-card {
+  background: rgba(255, 250, 236, 0.58);
+  border: 1px solid rgba(138, 109, 59, 0.38);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.5);
+}
+
+.brass-btn {
+  background: linear-gradient(180deg, #e5bf69 0%, #c49741 100%);
+  color: #1c1308;
+  border: 1px solid #f7dc94;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.28);
+  transition: filter 120ms ease, transform 100ms ease;
+}
+
+.brass-btn:hover:not(:disabled) {
+  filter: brightness(1.08);
+}
+
+.brass-btn:active:not(:disabled) {
+  transform: translateY(1px);
+}
+
+.brass-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.navy-btn {
+  background: linear-gradient(180deg, #1d3c57 0%, #12283d 100%);
+  color: #f3e6c8;
+  border: 1px solid rgba(200, 159, 82, 0.55);
+  transition: background 120ms ease, border-color 120ms ease;
+}
+
+.navy-btn:hover:not(:disabled) {
+  background: linear-gradient(180deg, #274f72 0%, #17344f 100%);
+  border-color: rgba(233, 196, 106, 0.85);
+}
+
+.navy-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+/* Subtle vintage scrollbars inside port overlays */
+.nautical-scroll::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
+}
+.nautical-scroll::-webkit-scrollbar-track {
+  background: rgba(138, 109, 59, 0.12);
+  border-radius: 4px;
+}
+.nautical-scroll::-webkit-scrollbar-thumb {
+  background: rgba(138, 109, 59, 0.45);
+  border-radius: 4px;
+}
+.nautical-scroll::-webkit-scrollbar-thumb:hover {
+  background: rgba(138, 109, 59, 0.65);
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}

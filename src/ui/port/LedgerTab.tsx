@@ -1,0 +1,175 @@
+import { findBestLedgerRoutes } from '../../core/index.ts';
+import type { GameState, PortId, StaticGameData } from '../../core/index.ts';
+import { CompassIcon, GoodGlyph } from '../components/Icons.tsx';
+
+interface LedgerTabProps {
+  readonly state: GameState;
+  readonly data: StaticGameData;
+  readonly portId: PortId;
+  readonly onHighlightPort: (portId: PortId) => void;
+}
+
+export function LedgerTab({ state, data, portId, onHighlightPort }: LedgerTabProps) {
+  const routes = findBestLedgerRoutes(state, data, portId, 8);
+  const visitedCount = state.stats.portsVisited.length;
+  const totalPorts = data.ports.length;
+  const galleon = data.shipsById.get('galleon' as never);
+  const galleonProgress = galleon
+    ? Math.min(100, Math.round((state.ducats / galleon.price) * 100))
+    : 0;
+
+  return (
+    <div className="flex flex-col gap-3 h-full min-h-0 overflow-auto nautical-scroll pr-1">
+      {/* MVP Voyage progress */}
+      <div className="parchment-card rounded-lg p-3.5 grid grid-cols-1 md:grid-cols-3 gap-3 text-xs tabular-nums">
+        <div>
+          <div className="text-[#5d4b33] font-semibold">발견한 항구</div>
+          <div className="text-lg font-bold text-[#281e12] mt-0.5">
+            {visitedCount} / {totalPorts}곳
+          </div>
+        </div>
+        <div>
+          <div className="text-[#5d4b33] font-semibold">누적 교역 순익</div>
+          <div
+            className={`text-lg font-bold mt-0.5 ${
+              state.stats.totalTradeProfit >= 0 ? 'text-[#1f5c38]' : 'text-[#9b2c2c]'
+            }`}
+          >
+            {state.stats.totalTradeProfit >= 0 ? '+' : ''}
+            {state.stats.totalTradeProfit.toLocaleString()} 두카트
+          </div>
+        </div>
+        <div>
+          <div className="flex items-center justify-between">
+            <span className="text-[#5d4b33] font-semibold">
+              {state.stats.galleonAcquired ? '기함 갤리온 진수 완료!' : '목표: 갤리온 자금'}
+            </span>
+            <span className="font-bold text-[#281e12]">{galleonProgress}%</span>
+          </div>
+          <div className="h-2 rounded-full bg-[#3a2a16]/15 mt-2 overflow-hidden border border-[#8a6d3b]/30">
+            <div
+              className="h-full bg-gradient-to-r from-[#c49741] to-[#e9c46a]"
+              style={{ width: `${state.stats.galleonAcquired ? 100 : galleonProgress}%` }}
+            />
+          </div>
+        </div>
+      </div>
+
+      {/* Best known routes from current port */}
+      <div className="parchment-card rounded-lg p-3.5">
+        <h3 className="font-serif-kr font-bold text-sm text-[#281e12] mb-2">
+          발견된 추천 교역 항로 (현재 항구 출발)
+        </h3>
+        {routes.length === 0 ? (
+          <p className="text-xs text-[#5d4b33] py-3">
+            아직 비교할 다른 항구의 시세 기록이 없습니다. 세비야, 발렌시아, 마르세유, 제노바, 알렉산드리아 등 다른 항구에 입항하면 장부가 자동 갱신됩니다!
+          </p>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full text-left border-collapse text-xs">
+              <thead className="border-b border-[#8a6d3b]/35 text-[#493822]">
+                <tr>
+                  <th className="py-1.5 pr-2">품목</th>
+                  <th className="py-1.5 px-2">목적지 항구</th>
+                  <th className="py-1.5 px-2 text-right">매입 → 예상 매각</th>
+                  <th className="py-1.5 px-2 text-right">단위 차익</th>
+                  <th className="py-1.5 px-2 text-right">기록일</th>
+                  <th className="py-1.5 pl-2 text-right">표시</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[#8a6d3b]/15 tabular-nums">
+                {routes.map((rt) => {
+                  const good = data.goodsById.get(rt.goodId);
+                  const target = data.portsById.get(rt.targetPortId);
+                  if (!good || !target) return null;
+                  return (
+                    <tr key={`${rt.goodId}-${rt.targetPortId}`}>
+                      <td className="py-2 pr-2">
+                        <div className="flex items-center gap-1.5 font-semibold">
+                          <GoodGlyph icon={good.icon} className="w-5 h-5" />
+                          {good.name}
+                        </div>
+                      </td>
+                      <td className="py-2 px-2 font-bold text-[#1b3a54]">{target.name}</td>
+                      <td className="py-2 px-2 text-right text-[#5d4b33]">
+                        {rt.buyHere} → {rt.sellThere}
+                      </td>
+                      <td className="py-2 px-2 text-right font-bold text-[#1f5c38]">
+                        +{rt.unitProfit}
+                      </td>
+                      <td className="py-2 px-2 text-right text-[#6b5638]">
+                        {rt.lastSeenDay}일차
+                      </td>
+                      <td className="py-2 pl-2 text-right">
+                        <button
+                          type="button"
+                          onClick={() => onHighlightPort(rt.targetPortId)}
+                          className="navy-btn px-2 py-1 rounded text-[11px] font-bold cursor-pointer inline-flex items-center gap-1"
+                        >
+                          <CompassIcon className="w-3 h-3" />
+                          항로 표시
+                        </button>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </div>
+
+      {/* Visited ports directory */}
+      <div className="parchment-card rounded-lg p-3.5">
+        <h3 className="font-serif-kr font-bold text-sm text-[#281e12] mb-2">
+          지중해 항구 도감
+        </h3>
+        <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
+          {data.ports.map((port) => {
+            const visited = state.stats.portsVisited.includes(port.id);
+            const origins = data.goods.filter((g) => port.market[g.id]?.isOrigin);
+            return (
+              <div
+                key={port.id}
+                className={`rounded border px-2.5 py-2 text-xs ${
+                  port.id === portId
+                    ? 'bg-[#e9c46a]/22 border-[#8a6d3b]'
+                    : visited
+                      ? 'bg-[#fffaf0]/50 border-[#8a6d3b]/30'
+                      : 'bg-[#d8cab0]/35 border-[#8a6d3b]/20 opacity-80'
+                }`}
+              >
+                <div className="flex items-center justify-between gap-1">
+                  <span className="font-bold text-[#281e12]">{port.name}</span>
+                  <span className="text-[10px] text-[#6b5638]">
+                    {port.id === portId ? '현재 위치' : visited ? '방문함' : '미방문'}
+                  </span>
+                </div>
+                <div className="text-[10px] text-[#5d4b33] mt-0.5">{port.culture}</div>
+                {visited && origins.length > 0 && (
+                  <div className="flex flex-wrap gap-1 mt-1.5">
+                    {origins.map((g) => (
+                      <span
+                        key={g.id}
+                        className="text-[10px] px-1.5 py-0.5 rounded bg-[#246b42]/15 text-[#1d5936] font-semibold"
+                      >
+                        특산: {g.name}
+                      </span>
+                    ))}
+                  </div>
+                )}
+                <button
+                  type="button"
+                  onClick={() => onHighlightPort(port.id)}
+                  className="text-[10px] font-bold text-[#1b3a54] hover:underline mt-1.5 cursor-pointer"
+                >
+                  지도에서 표시 →
+                </button>
+              </div>
+            );
+          })}
+        </div>
+      </div>
+    </div>
+  );
+}

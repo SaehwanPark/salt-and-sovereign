@@ -1,0 +1,421 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import Phaser from 'phaser';
+import {
+  adjustCrew,
+  buyGood,
+  buyShip,
+  buySupplies,
+  createInitialGameState,
+  loadStaticGameData,
+  repairShip,
+  restAtPort,
+  sellGood,
+  setSail,
+} from './core/index.ts';
+import type { GameState, GoodId, PortId, ShipId } from './core/index.ts';
+import { soundEngine } from './audio/soundEngine.ts';
+import { WorldMapScene } from './game/WorldMapScene.ts';
+import {
+  getMostRecentSlotId,
+  hasAnyValidSave,
+  loadFromSlot,
+  saveToSlot,
+} from './storage/saveStorage.ts';
+import { VoyageHud } from './ui/hud/VoyageHud.tsx';
+import { HelpCreditsModal } from './ui/modals/HelpCreditsModal.tsx';
+import { SaveLoadModal } from './ui/modals/SaveLoadModal.tsx';
+import { TitleOverlay } from './ui/modals/TitleOverlay.tsx';
+import { PortOverlay } from './ui/port/PortOverlay.tsx';
+import type { PortTabId } from './ui/port/PortOverlay.tsx';
+
+interface ToastState {
+  readonly id: number;
+  readonly text: string;
+  readonly tone: 'info' | 'gold' | 'warning';
+}
+
+const ERROR_MESSAGES: Readonly<Record<string, string>> = {
+  NOT_DOCKED: '항구에 정박 중일 때만 가능합니다.',
+  INSUFFICIENT_STOCK: '항구 재고가 부족합니다.',
+  INSUFFICIENT_FUNDS: '보유 두카트가 부족합니다.',
+  CARGO_FULL: '화물칸이 가득 찼습니다.',
+  INSUFFICIENT_CARGO: '보유 화물이 부족합니다.',
+  CARGO_TOO_HEAVY: '적재된 화물이 새 선박의 용량을 초과합니다.',
+  SHIP_NOT_AVAILABLE: '이 항구 조선소에서 건조할 수 없는 선박입니다.',
+  CREW_OUT_OF_RANGE: '선박의 허용 선원 인원을 벗어납니다.',
+  NO_SUPPLIES: '식량과 식수가 부족해 출항할 수 없습니다. 보급 탭에서 채워주세요.',
+  ALREADY_FULL_HULL: '이미 선체가 완벽한 상태입니다.',
+};
+
+export function App() {
+  const data = useMemo(() => loadStaticGameData(), []);
+  const initialState = useMemo(() => createInitialGameState(data), [data]);
+
+  const [gameState, setGameState] = useState<GameState>(initialState);
+  const [showTitle, setShowTitle] = useState(true);
+  const [portModalOpen, setPortModalOpen] = useState(true);
+  const [activeTab, setActiveTab] = useState<PortTabId>('trade');
+  const [speedScale, setSpeedScale] = useState<0 | 1 | 2>(1);
+  const [muted, setMuted] = useState(false);
+  const [showSaveModal, setShowSaveModal] = useState(false);
+  const [showHelpModal, setShowHelpModal] = useState(false);
+  const [highlightedPortId, setHighlightedPortId] = useState<PortId | null>(null);
+  const [toast, setToast] = useState<ToastState | null>(null);
+
+  const canvasHostRef = useRef<HTMLDivElement>(null);
+  const sceneRef = useRef<WorldMapScene | null>(null);
+  const toastTimerRef = useRef<number | null>(null);
+  const toastIdRef = useRef(1);
+
+  const showToast = useCallback((text: string, tone: 'info' | 'gold' | 'warning') => {
+    const id = toastIdRef.current++;
+    setToast({ id, text, tone });
+    if (toastTimerRef.current !== null) {
+      window.clearTimeout(toastTimerRef.current);
+    }
+    toastTimerRef.current = window.setTimeout(() => {
+      setToast((prev) => (prev && prev.id === id ? null : prev));
+    }, 3000);
+  }, []);
+
+  const commitState = useCallback((next: GameState) => {
+    setGameState(next);
+    sceneRef.current?.syncExternalState(next);
+  }, []);
+
+  // Mount Phaser 3 world scene once.
+  useEffect(() => {
+    const host = canvasHostRef.current;
+    if (!host) return;
+
+    const scene = new WorldMapScene(data, initialState, {
+      onStateUpdate: (s) => setGameState(s),
+      onDock: (s, portId) => {
+        setGameState(s);
+        setPortModalOpen(true);
+        setActiveTab('trade');
+        saveToSlot('auto', s);
+        const port = data.portsById.get(portId);
+        showToast(`${port ? port.name : '항구'}에 입항했습니다 (자동 저장됨).`, 'info');
+      },
+      onRescue: (s, portId) => {
+        setGameState(s);
+        setPortModalOpen(true);
+        setActiveTab('supplies');
+        saveToSlot('auto', s);
+        const port = data.portsById.get(portId);
+        showToast(
+          `긴급 구조되어 ${port ? port.name : '항구'}로 예인되었습니다. 보급을 확인하세요!`,
+          'warning',
+        );
+      },
+      onToast: showToast,
+    });
+    sceneRef.current = scene;
+
+    const game = new Phaser.Game({
+      type: Phaser.AUTO,
+      parent: host,
+      width: host.clientWidth || window.innerWidth,
+      height: host.clientHeight || window.innerHeight,
+      backgroundColor: '#0b1c2c',
+      scale: {
+        mode: Phaser.Scale.RESIZE,
+        autoCenter: Phaser.Scale.CENTER_BOTH,
+      },
+      scene: [scene],
+      render: {
+        antialias: true,
+        pixelArt: false,
+      },
+      input: {
+        keyboard: true,
+      },
+    });
+
+    return () => {
+      sceneRef.current = null;
+      game.destroy(true);
+    };
+  }, [data, initialState, showToast]);
+
+  // Global keyboard shortcuts (mute, help, Escape).
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
+      if (e.key === 'm' || e.key === 'M') {
+        const nextMuted = soundEngine.toggleMute();
+        setMuted(nextMuted);
+        showToast(nextMuted ? '소리가 꺼졌습니다.' : '바다 환경음과 효과음이 켜졌습니다.', 'info');
+      } else if (e.key === '?') {
+        setShowHelpModal((v) => !v);
+      } else if (e.key === 'Escape') {
+        if (showSaveModal) setShowSaveModal(false);
+        else if (showHelpModal) setShowHelpModal(false);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [showHelpModal, showSaveModal, showToast]);
+
+  const handleNewGame = (startPortId: PortId) => {
+    soundEngine.unlock();
+    soundEngine.play('bell');
+    const fresh = createInitialGameState(data, { startingPortId: startPortId });
+    commitState(fresh);
+    setShowTitle(false);
+    setPortModalOpen(true);
+    setActiveTab('trade');
+    setHighlightedPortId(null);
+    sceneRef.current?.setTitleMode(false);
+    sceneRef.current?.focusShip();
+    saveToSlot('auto', fresh);
+  };
+
+  const handleContinue = () => {
+    soundEngine.unlock();
+    const recentSlot = getMostRecentSlotId(data);
+    if (!recentSlot) {
+      handleNewGame('lisbon' as PortId);
+      return;
+    }
+    const loaded = loadFromSlot(recentSlot, data);
+    if (!loaded.ok) {
+      showToast(loaded.error, 'warning');
+      return;
+    }
+    soundEngine.play('bell');
+    commitState(loaded.value.state);
+    setShowTitle(false);
+    setPortModalOpen(loaded.value.state.status.kind === 'docked');
+    sceneRef.current?.setTitleMode(false);
+    sceneRef.current?.focusShip();
+    showToast(`${loaded.value.state.day}일차 항해 일지를 불러왔습니다.`, 'gold');
+  };
+
+  const handleBuy = (goodId: GoodId, qty: number) => {
+    const res = buyGood(gameState, data, goodId, qty);
+    if (!res.ok) {
+      showToast(ERROR_MESSAGES[res.error] ?? res.error, 'warning');
+      return;
+    }
+    soundEngine.play('coin');
+    commitState(res.value.state);
+    const good = data.goodsById.get(goodId);
+    showToast(
+      `${good?.name ?? goodId} ${qty}단위 매입 (-${res.value.totalCost.toLocaleString()})`,
+      'info',
+    );
+  };
+
+  const handleSell = (goodId: GoodId, qty: number) => {
+    const res = sellGood(gameState, data, goodId, qty);
+    if (!res.ok) {
+      showToast(ERROR_MESSAGES[res.error] ?? res.error, 'warning');
+      return;
+    }
+    soundEngine.play('coin');
+    commitState(res.value.state);
+    const good = data.goodsById.get(goodId);
+    const sign = res.value.profit >= 0 ? '+' : '';
+    showToast(
+      `${good?.name ?? goodId} ${qty}단위 매각 (순익 ${sign}${res.value.profit.toLocaleString()})`,
+      res.value.profit >= 0 ? 'gold' : 'warning',
+    );
+  };
+
+  const handleRepair = (points?: number) => {
+    const res = repairShip(gameState, data, points);
+    if (!res.ok) {
+      showToast(ERROR_MESSAGES[res.error] ?? res.error, 'warning');
+      return;
+    }
+    soundEngine.play('hammer');
+    commitState(res.value.state);
+    showToast(`선체 +${res.value.repaired} 수리 완료`, 'info');
+  };
+
+  const handleBuyShip = (shipId: ShipId) => {
+    const res = buyShip(gameState, data, shipId);
+    if (!res.ok) {
+      showToast(ERROR_MESSAGES[res.error] ?? res.error, 'warning');
+      return;
+    }
+    soundEngine.play('hammer');
+    commitState(res.value.state);
+    const ship = data.shipsById.get(shipId);
+    showToast(
+      shipId === ('galleon' as ShipId)
+        ? `축하합니다! 기함 ${ship?.name ?? shipId}을(를) 진수했습니다!`
+        : `${ship?.name ?? shipId}(으)로 기함을 교체했습니다.`,
+      'gold',
+    );
+    saveToSlot('auto', res.value.state);
+  };
+
+  const handleBuySupply = (kind: 'food' | 'water', qty: number) => {
+    const res = buySupplies(gameState, kind, qty);
+    if (!res.ok) {
+      showToast(ERROR_MESSAGES[res.error] ?? res.error, 'warning');
+      return;
+    }
+    soundEngine.play('coin');
+    commitState(res.value.state);
+    showToast(
+      `${kind === 'food' ? '식량' : '식수'} +${qty}단위 보급 완료`,
+      'info',
+    );
+  };
+
+  const handleAdjustCrew = (delta: number) => {
+    const res = adjustCrew(gameState, data, delta);
+    if (!res.ok) {
+      showToast(ERROR_MESSAGES[res.error] ?? res.error, 'warning');
+      return;
+    }
+    soundEngine.play('click');
+    commitState(res.value.state);
+  };
+
+  const handleRest = () => {
+    const res = restAtPort(gameState);
+    if (!res.ok) {
+      showToast(ERROR_MESSAGES[res.error] ?? res.error, 'warning');
+      return;
+    }
+    soundEngine.play('bell');
+    commitState(res.value.state);
+    showToast('하루 휴식으로 선원 사기가 회복되었습니다.', 'info');
+  };
+
+  const handleSetSail = () => {
+    const res = setSail(gameState, data);
+    if (!res.ok) {
+      showToast(ERROR_MESSAGES[res.error] ?? res.error, 'warning');
+      if (res.error === 'NO_SUPPLIES') setActiveTab('supplies');
+      return;
+    }
+    soundEngine.play('sail');
+    commitState(res.value);
+    setPortModalOpen(false);
+    sceneRef.current?.setSpeedScale(speedScale === 0 ? 1 : speedScale);
+    if (speedScale === 0) setSpeedScale(1);
+    sceneRef.current?.focusShip();
+  };
+
+  const handleHighlightPort = (portId: PortId) => {
+    setHighlightedPortId(portId);
+    sceneRef.current?.setHighlightedPort(portId);
+    const port = data.portsById.get(portId);
+    showToast(`${port?.name ?? portId} 항구를 지도에 강조 표시했습니다.`, 'info');
+  };
+
+  const handlePlotPort = (portId: PortId) => {
+    setHighlightedPortId(portId);
+    sceneRef.current?.setHighlightedPort(portId);
+    sceneRef.current?.sailTowardPort(portId);
+    const port = data.portsById.get(portId);
+    showToast(`${port?.name ?? portId}(으)로 침로를 설정했습니다.`, 'info');
+  };
+
+  const handleSpeedChange = (scale: 0 | 1 | 2) => {
+    setSpeedScale(scale);
+    sceneRef.current?.setSpeedScale(scale);
+  };
+
+  const handleToggleMute = () => {
+    setMuted(soundEngine.toggleMute());
+  };
+
+  const handleLoadState = (nextState: GameState, msg: string) => {
+    commitState(nextState);
+    setPortModalOpen(nextState.status.kind === 'docked');
+    setShowTitle(false);
+    sceneRef.current?.setTitleMode(false);
+    sceneRef.current?.focusShip();
+    showToast(msg, 'gold');
+  };
+
+  const hasSave = useMemo(() => hasAnyValidSave(data), [data]);
+
+  return (
+    <div className="relative w-full h-full overflow-hidden bg-[#0b1c2c]">
+      {/* Live Phaser 3 Mediterranean Canvas */}
+      <div ref={canvasHostRef} className="absolute inset-0 w-full h-full" />
+
+      {/* Title overlay */}
+      {showTitle && (
+        <TitleOverlay
+          data={data}
+          hasSave={hasSave}
+          onNewGame={handleNewGame}
+          onContinue={handleContinue}
+        />
+      )}
+
+      {/* Active HUD */}
+      {!showTitle && (
+        <VoyageHud
+          state={gameState}
+          data={data}
+          speedScale={speedScale}
+          muted={muted}
+          highlightedPortId={highlightedPortId}
+          onSpeedChange={handleSpeedChange}
+          onToggleMute={handleToggleMute}
+          onOpenSaveModal={() => setShowSaveModal(true)}
+          onOpenHelp={() => setShowHelpModal(true)}
+          onDockNearest={() => sceneRef.current?.tryDockNearest()}
+          onPlotPort={handlePlotPort}
+          onReopenPort={() => setPortModalOpen(true)}
+        />
+      )}
+
+      {/* Port Overlay */}
+      {!showTitle && portModalOpen && gameState.status.kind === 'docked' && (
+        <PortOverlay
+          state={gameState}
+          data={data}
+          portId={gameState.status.portId}
+          activeTab={activeTab}
+          onTabChange={setActiveTab}
+          onBuy={handleBuy}
+          onSell={handleSell}
+          onRepair={handleRepair}
+          onBuyShip={handleBuyShip}
+          onBuySupply={handleBuySupply}
+          onAdjustCrew={handleAdjustCrew}
+          onRest={handleRest}
+          onHighlightPort={handleHighlightPort}
+          onSetSail={handleSetSail}
+        />
+      )}
+
+      {/* Modals */}
+      {showSaveModal && (
+        <SaveLoadModal
+          state={gameState}
+          data={data}
+          onLoadState={handleLoadState}
+          onClose={() => setShowSaveModal(false)}
+        />
+      )}
+      {showHelpModal && <HelpCreditsModal onClose={() => setShowHelpModal(false)} />}
+
+      {/* Floating toast notification */}
+      {toast && (
+        <div
+          className={`fixed bottom-11 left-1/2 -translate-x-1/2 z-50 px-4 py-1.5 rounded-full text-xs font-bold shadow-xl border pointer-events-none transition ${
+            toast.tone === 'gold'
+              ? 'bg-[#2a1f0a]/95 text-[#ffe18c] border-[#e9c46a]'
+              : toast.tone === 'warning'
+                ? 'bg-[#3d1414]/95 text-[#ffb4ae] border-[#e06c64]'
+                : 'bg-[#0e2236]/95 text-[#e9f2f7] border-[#c89f52]/70'
+          }`}
+        >
+          {toast.text}
+        </div>
+      )}
+    </div>
+  );
+}
