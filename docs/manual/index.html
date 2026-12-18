@@ -1,0 +1,1389 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>소금과 소버린 (Salt and Sovereign) — 사용자 매뉴얼 v0.6.0</title>
+  <meta name="description" content="5대양 22개 항구를 항해하는 2D 샌드박스 항해 게임 소금과 소버린(Salt and Sovereign) 공식 사용자 매뉴얼" />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='15' fill='%2310263a' stroke='%23e9c46a' stroke-width='2'/%3E%3Cpolygon points='16,5 20,16 16,13.5 12,16' fill='%23e9c46a'/%3E%3Cpolygon points='16,27 20,16 16,18.5 12,16' fill='%239ab3c4'/%3E%3C/svg%3E" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;800&family=Noto+Serif+KR:wght@400;600;700&family=Noto+Sans+KR:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <header class="mobile-bar">
+    <strong class="font-serif-kr">소금과 소버린 · 매뉴얼</strong>
+    <button id="menuToggle" type="button">목차</button>
+  </header>
+
+  <div class="app-shell">
+    <aside id="sidebar" class="sidebar">
+      <a class="brand" href="#top">
+        <span class="brand-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2">
+            <circle cx="12" cy="12" r="9"></circle>
+            <polygon points="12,5 14.5,12 12,10.2 9.5,12" fill="currentColor" stroke="none"></polygon>
+            <polygon points="12,19 14.5,12 12,13.8 9.5,12" fill="#9ab3c4" stroke="none"></polygon>
+          </svg>
+        </span>
+        <div>
+          <div class="brand-title font-serif-kr">소금과 소버린</div>
+          <div class="brand-sub font-display">Manual · v0.6.0</div>
+        </div>
+      </a>
+
+      <nav class="toc" aria-label="매뉴얼 목차">
+        <div class="toc-group-label">시작하기</div>
+        <a href="#overview">게임 개요</a>
+        <a href="#quickstart">첫 출항 빠른 시작</a>
+        <a href="#controls">조작법 및 단축키</a>
+
+        <div class="toc-group-label">핵심 시스템</div>
+        <a href="#sailing">5대양 항해 · 바람 · 보급</a>
+        <a href="#economy">동적 교역소 · 계절 · 이벤트</a>
+        <a href="#ships">조선소 · 선실 개조</a>
+        <a href="#officers-quests">주점 · 항해사 · 토벌 의뢰</a>
+        <a href="#combat">턴제 전술 해전 · 나포</a>
+        <a href="#diplomacy">외교 · 세력 AI · 공성</a>
+        <a href="#save">장부 · 입문 가이드 · 저장</a>
+
+        <div class="toc-group-label">도감 · 레퍼런스</div>
+        <a href="#ref-ports">5대양 22개 항구 도감</a>
+        <a href="#ref-goods">교역품 12종 표</a>
+        <a href="#ref-ships">선박 7종 제원표</a>
+        <a href="#ref-officers">항해사 10인 목록</a>
+        <a href="#ref-factions">세력 8곳 안내</a>
+
+        <div class="toc-group-label">고급 · 문제 해결</div>
+        <a href="#local-dev">로컬 실행 · AI 플레이테스트</a>
+        <a href="#faq">자주 묻는 질문 (FAQ)</a>
+      </nav>
+
+      <div class="sidebar-links">
+        <a class="sidebar-btn sidebar-btn--gold" href="https://github.com/SaehwanPark/salt-and-sovereign/releases/tag/v0.6.0" target="_blank" rel="noopener">v0.6.0 릴리즈 보기</a>
+        <a class="sidebar-btn" href="https://github.com/SaehwanPark/salt-and-sovereign" target="_blank" rel="noopener">GitHub 저장소</a>
+      </div>
+    </aside>
+
+    <main id="top" class="main">
+      <!-- HERO -->
+      <section class="hero">
+        <div class="hero-kicker font-display">Salt and Sovereign · Official User Manual · v0.6.0</div>
+        <h1 class="font-serif-kr">소금과 소버린 사용자 매뉴얼</h1>
+        <p class="lead">
+          지중해·대서양·카리브해·서아프리카·인도양 5대양 22개 항구를 항해하며 바람을 읽고,
+          동적 시세 차익·전술 해전·세력 외교·봉쇄 돌파·공성 지원·토벌 의뢰를 거쳐
+          기함 <strong>갤리온</strong>과 궁극의 <strong>동인도 무역선</strong>을 진수하세요.
+        </p>
+
+        <div class="hero-stats">
+          <div class="hero-stat"><strong>5대양</strong><span>5개 해역 · 79 경유지</span></div>
+          <div class="hero-stat"><strong>22항구</strong><span>자유항·무법항 포함</span></div>
+          <div class="hero-stat"><strong>12품목</strong><span>4계절·이벤트 동적 시세</span></div>
+          <div class="hero-stat"><strong>7선박</strong><span>카라벨 → 동인도 무역선</span></div>
+          <div class="hero-stat"><strong>10인물</strong><span>실존 6 · 가상 4 항해사</span></div>
+          <div class="hero-stat"><strong>8세력</strong><span>6 메이저 + 2 중립/무법</span></div>
+        </div>
+
+        <div class="hero-actions">
+          <a class="sidebar-btn sidebar-btn--gold" href="#quickstart">첫 출항 가이드 시작</a>
+          <a class="sidebar-btn" href="#ref-ports">5대양 항구 도감 바로가기</a>
+        </div>
+
+        <div class="hero-shot">
+          <img src="screenshots/voyage-map.png" alt="소금과 소버린 5대양 월드맵 항해 화면" data-zoom />
+        </div>
+      </section>
+
+      <!-- 1. OVERVIEW -->
+      <section id="overview" class="section">
+        <div class="section-header">
+          <h2 class="font-serif-kr">1. 게임 개요</h2>
+          <span class="sec-tag">Overview</span>
+        </div>
+        <p>
+          <strong>소금과 소버린(Salt and Sovereign)</strong>은 브라우저에서 실행되는 2D 탑다운 샌드박스 항해 게임입니다.
+          <em>대항해시대 2</em>, <em>Patrician</em> 시리즈의 직관적인 교역표·항구 탭 구조와 포르톨라노 고전 해도 스타일을 결합했으며,
+          Phase 1~4(<code>v0.6.0</code>)까지 모든 핵심 시스템이 구현되어 있습니다.
+        </p>
+        <div class="callout callout--gold">
+          <strong>현재 지원 범위 안내:</strong> 데스크톱 브라우저 환경(권장 해상도 <code>1440×900</code> 이상)에 최적화되어 있으며,
+          모바일/태블릿 반응형 UI는 추후 업데이트 예정입니다.
+        </div>
+
+        <h3>해역 구성 (5개 해역)</h3>
+        <div class="card-grid">
+          
+      <div class="region-card">
+        <div class="region-card__head">
+          <h4>지중해 · 이베리아</h4>
+          <span class="badge badge--navy">10개 항구</span>
+        </div>
+        <p class="en-sub">Mediterranean &amp; Iberia</p>
+        <p>대서양의 관문 리스본에서 동방 무역의 허브 알렉산드리아까지 이어지는 고전 지중해 교역권입니다.</p>
+      </div>
+
+      <div class="region-card">
+        <div class="region-card__head">
+          <h4>대서양</h4>
+          <span class="badge badge--navy">2개 항구</span>
+        </div>
+        <p class="en-sub">Atlantic Ocean</p>
+        <p>유럽·아프리카·신대륙을 잇는 거친 대양입니다. 아조레스와 마데이라가 핵심 중간 기항지입니다.</p>
+      </div>
+
+      <div class="region-card">
+        <div class="region-card__head">
+          <h4>카리브해</h4>
+          <span class="badge badge--navy">3개 항구</span>
+        </div>
+        <p class="en-sub">Caribbean Sea</p>
+        <p>사탕수수와 황금, 사략과 해적의 낙원입니다. 무법항 포트로열이 이곳에 자리합니다.</p>
+      </div>
+
+      <div class="region-card">
+        <div class="region-card__head">
+          <h4>서아프리카 · 희망봉</h4>
+          <span class="badge badge--navy">3개 항구</span>
+        </div>
+        <p class="en-sub">West Africa &amp; Cape</p>
+        <p>황금 해안 엘미나와 폭풍의 곶 희망봉을 거쳐 인도양으로 나아가는 원양 항로입니다.</p>
+      </div>
+
+      <div class="region-card">
+        <div class="region-card__head">
+          <h4>인도양 · 아라비아해</h4>
+          <span class="badge badge--navy">4개 항구</span>
+        </div>
+        <p class="en-sub">Indian Ocean &amp; Arabia</p>
+        <p>향신료·차·커피가 넘쳐나는 대양의 끝이자 궁극의 교역지입니다. 동인도 무역선의 본무대입니다.</p>
+      </div>
+        </div>
+      </section>
+
+      <!-- 2. QUICKSTART -->
+      <section id="quickstart" class="section">
+        <div class="section-header">
+          <h2 class="font-serif-kr">2. 첫 출항 빠른 시작</h2>
+          <span class="sec-tag">Quick Start</span>
+        </div>
+        <p>타이틀 화면에서 6개 출항 항구(<strong>리스본·제노바·베네치아·알렉산드리아·아바나·캘리컷</strong>) 중 한 곳을 골라 <strong>새 항해 시작</strong>을 누르면 즉시 항해가 시작됩니다.</p>
+
+        <figure class="figure">
+          <img src="screenshots/title.png" alt="타이틀 화면 — 5대양 출항 항구 선택" data-zoom />
+          <figcaption>타이틀 화면. 처음에는 교역권 접근성이 좋은 <strong>리스본</strong>이나 <strong>제노바</strong>를 추천합니다.</figcaption>
+        </figure>
+
+        <div class="steps">
+          <div class="step-box">
+            <div class="step-num">1</div>
+            <h4>특산물 매입</h4>
+            <p><code>[1] 교역소</code>에서 <strong>특산 원산지</strong> 배지가 붙은 품목(예: 리스본의 소금·포도주)을 적재하세요.</p>
+          </div>
+          <div class="step-box">
+            <div class="step-num">2</div>
+            <h4>주점 정보 & 의뢰 확인</h4>
+            <p><code>[4] 주점·인물</code>에서 항로 소문, 계절 변동, 구직 항해사, 현상금 토벌 의뢰를 확인하세요.</p>
+          </div>
+          <div class="step-box">
+            <div class="step-num">3</div>
+            <h4>출항 및 자동 항해</h4>
+            <p><strong>출항하기</strong> 클릭 후 바다·항구·미니맵을 클릭하면 해안을 우회하는 최적 항로로 자동 항해합니다.</p>
+          </div>
+          <div class="step-box">
+            <div class="step-num">4</div>
+            <h4>차익 실현 & 장부 기록</h4>
+            <p>다른 항구에 입항하면 시세가 장부에 자동 기록됩니다. 매각 후 <code>[5] 항해 장부</code>의 추천 항로를 활용하세요.</p>
+          </div>
+          <div class="step-box">
+            <div class="step-num">5</div>
+            <h4>함선 승급 & 원양 진출</h4>
+            <p>카라벨 → 코그/브리간틴 → 캐랙/프리깃 → <strong>갤리온</strong> → <strong>동인도 무역선</strong> 순으로 함선을 업그레이드하세요.</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- 3. CONTROLS -->
+      <section id="controls" class="section">
+        <div class="section-header">
+          <h2 class="font-serif-kr">3. 조작법 및 단축키</h2>
+          <span class="sec-tag">Controls</span>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th>입력</th><th>기능</th><th>비고</th></tr>
+            </thead>
+            <tbody>
+              <tr><td><strong>바다 · 항구 · 미니맵 클릭</strong></td><td>자동 항로 계산 및 출항</td><td>항구를 클릭하면 도착 즉시 자동 입항</td></tr>
+              <tr><td><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> / 방향키</td><td>수동 조타</td><td>해안 충돌 시 자동 슬라이딩 처리</td></tr>
+              <tr><td><strong>마우스 드래그</strong></td><td>5대양 해도 이동</td><td>우측 하단 <strong>내 배로</strong> 버튼으로 복귀</td></tr>
+              <tr><td><strong>마우스 휠</strong> / <kbd>+</kbd> <kbd>−</kbd></td><td>지도 확대 · 축소</td><td>최소 0.42배 ~ 최대 2.0배</td></tr>
+              <tr><td><kbd>Space</kbd> / <kbd>E</kbd></td><td>인근 항구 입항</td><td>입항 반경 진입 시 하단 입항 버튼 활성화</td></tr>
+              <tr><td><kbd>Esc</kbd></td><td>항구창 닫고 지도 미리보기</td><td>정박 상태 유지, 상단 <strong>항구창</strong>으로 복귀</td></tr>
+              <tr><td><kbd>1</kbd> ~ <kbd>6</kbd></td><td>항구 내 탭 즉시 전환</td><td>교역소 / 조선소 / 보급 / 주점 / 장부 / 총독부</td></tr>
+              <tr><td><strong>정지 / 1x / 2x / 4x</strong></td><td>항해 배속 조절</td><td>대양 횡단 시 <code>4x</code> 쾌속 항해 권장</td></tr>
+              <tr><td><kbd>M</kbd></td><td>사운드 음소거 토글</td><td>Web Audio API 합성 환경음·효과음</td></tr>
+              <tr><td><kbd>?</kbd></td><td>조작 가이드 · 크레딧 모달</td><td>항구 밖/내 상단 아이콘에서도 열기 가능</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- 4. SAILING -->
+      <section id="sailing" class="section">
+        <div class="section-header">
+          <h2 class="font-serif-kr">4. 5대양 항해 · 바람 · 보급</h2>
+          <span class="sec-tag">Voyage</span>
+        </div>
+        <div class="card-grid">
+          <div class="info-card">
+            <h4>경유지 A* 자동 항해</h4>
+            <p>79개 해상 경유지 노드와 114개 엣지 그래프를 따라 해안선과 섬을 우회합니다. 수에즈 지협은 육지로 닫혀 있어 인도양 진출 시 반드시 <strong>희망봉(케이프타운)</strong>을 돌아야 합니다.</p>
+          </div>
+          <div class="info-card">
+            <h4>풍향 · 풍속 돛 효율</h4>
+            <p>좌측 하단 나침반에 현재 풍향·풍속(노트)·돛 효율(%)이 표시됩니다. 순풍에서는 속도가 증가하고 역풍에서는 저하되며, 선박의 <em>풍향 대응</em> 수치와 항해사 패시브가 효율을 높입니다.</p>
+          </div>
+          <div class="info-card">
+            <h4>식량 · 식수 · 사기</h4>
+            <p>항해 중 매일 식량과 식수를 소모하며, 보급이 바닥나면 사기와 선원 상태가 악화됩니다. <strong>아조레스·마데이라·케이프타운</strong>을 원양 보급 기지로 삼으세요.</p>
+          </div>
+          <div class="info-card">
+            <h4>긴급 예인 안전장치</h4>
+            <p>해전 패배나 항해 불능 상황에서도 게임오버로 막히지 않고 인근 <strong>비적대 항구</strong>로 안전하게 예인되어 다시 재기할 수 있습니다.</p>
+          </div>
+        </div>
+        <div class="callout">
+          <strong>원양 항로 팁:</strong> 상단 <strong>항로 배지 취소 ×</strong> 버튼으로 자동 항해를 즉시 중단할 수 있으며,
+          장거리 항해 중 하단 뉴스 티커에서 새로 발생한 재해·축제·전쟁·봉쇄 소식을 실시간으로 확인하세요.
+        </div>
+      </section>
+
+      <!-- 5. ECONOMY -->
+      <section id="economy" class="section">
+        <div class="section-header">
+          <h2 class="font-serif-kr">5. 동적 교역소 · 계절 · 이벤트</h2>
+          <span class="sec-tag">Economy</span>
+        </div>
+        <p>모든 항구의 교역품 단가는 아래 수식으로 매일 결정되며, 극단적인 시세 폭주·붕괴를 막는 클램프와 평균 회귀가 적용됩니다.</p>
+
+        <div class="formula-box">
+          단가 = <span>P_base</span> × <span>M_stock</span> (재고) × <span>M_season</span> (계절) × <span>M_event</span> (이벤트)
+        </div>
+
+        <div class="shot-grid">
+          <figure class="figure">
+            <img src="screenshots/port-trade.png" alt="교역소 화면 — 시세 원인 배지, 스파크라인, 거래 단위 선택" data-zoom />
+            <figcaption>교역소(<code>[1]</code>). <strong>특산 원산지</strong>, 재고, 추이 스파크라인, 대량 매입 할증 및 관세 배지를 한눈에 확인합니다.</figcaption>
+          </figure>
+          <figure class="figure">
+            <img src="screenshots/price-chart.png" alt="시세 상세 차트 모달 — 재고·계절·이벤트 계수 분해" data-zoom />
+            <figcaption>스파크라인을 클릭하면 열리는 <strong>시세 상세 차트</strong>. 기준가·재고·계절·이벤트 계수 분해와 일별 추이를 보여줍니다.</figcaption>
+          </figure>
+        </div>
+
+        <h3>4계절 변동 (계절당 30일 주기)</h3>
+        <ul>
+          <li><strong>봄:</strong> 해빙기로 목재 공급이 늘고 곡물·비단 수요가 완만히 오릅니다.</li>
+          <li><strong>여름:</strong> 염전 성수기로 <strong>소금</strong>이 저렴해지며 향신료·비단 항해가 활발합니다.</li>
+          <li><strong>가을:</strong> 수확철로 <strong>곡물 · 올리브유 · 포도주</strong> 가격이 크게 내려갑니다.</li>
+          <li><strong>겨울:</strong> 폭풍과 흉작으로 곡물·소금·목재·향신료 시세가 강세입니다.</li>
+        </ul>
+
+        <h3>월드 이벤트 & 대량 거래 슬리피지</h3>
+        <ul>
+          <li><strong>호재 / 재해:</strong> 대풍년, 대교역 축제, 가뭄, 해상 태풍, 역병 유행 등이 항구별 수급을 크게 바꿉니다.</li>
+          <li><strong>전쟁 / 봉쇄:</strong> 교전국 항구는 군수품(곡물·소금·목재) 가격이 급등하고 봉쇄 시 항로 위험도가 상승합니다.</li>
+          <li><strong>거래 단위:</strong> <code>1 / 5 / 10 / 최대</code> 단위를 지원합니다. 한 번에 대량 매입·매각하면 재고가 급변해 슬리피지(할증/할인)가 발생하므로 주의하세요.</li>
+        </ul>
+      </section>
+
+      <!-- 6. SHIPS -->
+      <section id="ships" class="section">
+        <div class="section-header">
+          <h2 class="font-serif-kr">6. 조선소 · 선실 개조</h2>
+          <span class="sec-tag">Shipyard</span>
+        </div>
+        <p><code>[2] 조선소</code>에서는 선체 수리, 상위 함선 보상 구매, 그리고 <strong>총 슬롯을 보존하는 선실 개조</strong>를 수행할 수 있습니다.</p>
+
+        <figure class="figure">
+          <img src="screenshots/port-shipyard.png" alt="조선소 및 선실 개조 화면" data-zoom />
+          <figcaption>조선소(<code>[2]</code>). 보유 기함 대비 <strong>적재량·내구도·항속·풍향 대응·보급 계수</strong> 증감이 색상으로 즉시 비교됩니다.</figcaption>
+        </figure>
+
+        <div class="card-grid">
+          <div class="info-card">
+            <h4>화물칸 (1칸 = +10 적재)</h4>
+            <p>장거리 무역 차익을 극대화합니다. 단, 현재 실려 있는 화물보다 적재량이 작아지도록 개조할 수는 없습니다.</p>
+          </div>
+          <div class="info-card">
+            <h4>포갑판 (1칸 = +2 포문)</h4>
+            <p>현측 일제사격 화력을 끌어올립니다. 해적 토벌과 라이벌 함대 격침을 노릴 때 유리합니다.</p>
+          </div>
+          <div class="info-card">
+            <h4>선원실 (1칸 = +4 최대 선원)</h4>
+            <p>백병전 인원과 나포 성공률을 높여 줍니다. 현재 승선 중인 선원 수 이하로 줄일 수 없습니다.</p>
+          </div>
+        </div>
+        <p class="cell-sub">※ 우호·동맹 항구에서는 건조 할인 혜택이 적용되며, <strong>갤리온</strong>과 <strong>동인도 무역선</strong>은 주요 대양 거점 조선소에서만 진수할 수 있습니다.</p>
+      </section>
+
+      <!-- 7. OFFICERS & QUESTS -->
+      <section id="officers-quests" class="section">
+        <div class="section-header">
+          <h2 class="font-serif-kr">7. 주점 · 항해사 · 토벌 의뢰</h2>
+          <span class="sec-tag">Tavern & Quests</span>
+        </div>
+        <p><code>[4] 주점 · 인물</code>에서는 세계 동향 소문을 듣고, 최대 <strong>3인의 항해사</strong>를 승선시켜 패시브 보너스를 얻으며, <strong>토벌·라이벌 의뢰</strong>를 수락할 수 있습니다.</p>
+
+        <figure class="figure">
+          <img src="screenshots/port-tavern.png" alt="주점 — 소문, 구직 항해사, 토벌 및 라이벌 의뢰 게시판" data-zoom />
+          <figcaption>주점(<code>[4]</code>). 구직 항해사는 15일마다 순환하며, 수락한 토벌 의뢰 목표 함대는 해도 위 <code>◎</code> 마커로 추적됩니다.</figcaption>
+        </figure>
+
+        <ul>
+          <li><strong>소문 게시판:</strong> 출항/표시 버튼으로 유리한 시세 차익 항구로 즉시 출항할 수 있습니다.</li>
+          <li><strong>항해사 승선 (최대 3인):</strong> 항해사(속도·풍향·보급), 포술장(포격·도주), 재무관(할인·할증), 갑판장(백병·사기) 조합을 자유롭게 구성하세요.</li>
+          <li><strong>동적 토벌 · 라이벌 의뢰:</strong> 동시에 최대 <strong>3건</strong>까지 추적 가능합니다. 전설적 해적(<code>바르바로사·드라구트·무라트 레이스·검은 수염 티치·칸호지 앙그리아</code>) 또는 네임드 라이벌(<code>알폰소 알부케르케·엘 알콘·세레나 발렌티·카시므 파샤</code>)을 격침하거나 나포하면 현상금과 세력 평판이 자동 정산됩니다.</li>
+        </ul>
+      </section>
+
+      <!-- 8. COMBAT -->
+      <section id="combat" class="section">
+        <div class="section-header">
+          <h2 class="font-serif-kr">8. 턴제 전술 해전 · 나포</h2>
+          <span class="sec-tag">Naval Combat</span>
+        </div>
+        <p>해상에서 NPC 함대(상선·해군·사략선·해적·네임드 라이벌)를 클릭하거나 근접하면 조우 창이 열립니다. 교전 전에 <strong>외교 파장(평판·현상금 변화)</strong>을 미리 확인할 수 있습니다.</p>
+
+        <div class="card-grid">
+          <div class="info-card">
+            <h4>9×7 사각 그리드 전술</h4>
+            <p>전진, 좌·우 선회, 좌·우현 일제사격(사거리 1~3칸), 접현 백병전, 방어(피해 감소), 도주, 턴 종료로 전투를 지휘합니다.</p>
+          </div>
+          <div class="info-card">
+            <h4>순풍 보너스</h4>
+            <p>전장 풍향과 같은 방향으로 이동·교전하면 순풍 피해 보너스(<code>+12% 피해</code>) 등 전술적 이점을 얻습니다.</p>
+          </div>
+          <div class="info-card">
+            <h4>나포 & 항복 결산</h4>
+            <p>내구도 35% 이하 또는 선원 5명 이하 상선은 항복할 수 있습니다. 나포 성공 시 <strong>기함 편입(keep_ship)</strong> 또는 <strong>즉시 경매 매각</strong> 중 선택합니다. 초과 화물은 자동 현금 정산됩니다.</p>
+          </div>
+          <div class="info-card">
+            <h4>격침 전리품</h4>
+            <p>적선을 격침하면 두카트와 적재 화물 일부를 인양하며, 토벌 의뢰 대상이라면 즉시 보상이 지급됩니다.</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- 9. DIPLOMACY -->
+      <section id="diplomacy" class="section">
+        <div class="section-header">
+          <h2 class="font-serif-kr">9. 외교 · 세력 AI · 공성</h2>
+          <span class="sec-tag">Diplomacy & AI</span>
+        </div>
+        <p><code>[6] 총독부 · 외교</code>에서는 6개 메이저 세력과 2개 중립/무법 세력의 실시간 역학 관계를 확인하고 개입할 수 있습니다. 항해 중에도 상단 HUD의 <strong>외교</strong> 버튼으로 현황판을 열 수 있습니다.</p>
+
+        <figure class="figure">
+          <img src="screenshots/port-diplomacy.png" alt="총독부 외교 화면 — 위장 깃발, 6개 메이저 세력 카드, 세력 관계표, 거시 AI 로그" data-zoom />
+          <figcaption>총독부·외교(<code>[6]</code>). 세력 간 관계는 매 5일마다 거시 Utility AI가 국고·해군력·영지·외교 점수를 평가해 자율 갱신합니다.</figcaption>
+        </figure>
+
+        <h3>핵심 외교 메커니즘</h3>
+        <ul>
+          <li><strong>거시 Utility AI & 창발적 해적화:</strong> 세력은 스스로 전쟁·종전·동맹·사략 발급·봉쇄·<strong>항구 점령</strong>·해적 토벌을 결정합니다. 전쟁이 끝나면 실직한 NPC 사략함대가 해적으로 자동 전향합니다.</li>
+          <li><strong>동적 항구 지배권:</strong> 봉쇄 중인 교전국 항구가 점령되면 문장 색상·관할 세력·관세가 실시간 바뀝니다. (단, 자유항·무법항과 각 세력의 마지막 거점 항구는 소프트락 방지를 위해 보호됩니다.)</li>
+          <li><strong>봉쇄 돌파 & 공성 지원:</strong> 봉쇄된 항구에서는 속도·풍향·항해사 보정으로 <strong>봉쇄 돌파</strong>에 도전하거나 <strong>공성 지원</strong>으로 지배권 전환에 직접 개입할 수 있습니다.</li>
+          <li><strong>사략 면허:</strong> 메이저 세력과 사략 계약을 맺으면 고용국과 교전 중인 국가의 함선을 합법적으로 공격하고 평판·보상을 얻을 수 있습니다.</li>
+        </ul>
+
+        <div class="callout callout--gold">
+          <strong>소프트락(진행 불가) 방지 3대 안전장치:</strong>
+          모든 메이저 세력과 적대가 되어도 ① <strong>튀니스·포트로열(무법항)</strong> 및 <strong>라구사·케이프타운·캘리컷(자유항)</strong> 입항,
+          ② <strong>사면/뇌물</strong>을 통한 관계 복구,
+          ③ <strong>위장 깃발</strong>(적대 항구 밀수 입항, 해군 순찰선 근접 시 발각 주의)로 언제든 복귀할 수 있습니다.
+        </div>
+      </section>
+
+      <!-- 10. LEDGER & SAVE -->
+      <section id="save" class="section">
+        <div class="section-header">
+          <h2 class="font-serif-kr">10. 장부 · 입문 가이드 · 저장</h2>
+          <span class="sec-tag">Ledger & Save</span>
+        </div>
+        <figure class="figure">
+          <img src="screenshots/port-ledger.png" alt="항해 장부 — 발견 항구, 순자산 목표 진행률, 추천 교역 항로, 5대양 22개 항구 도감" data-zoom />
+          <figcaption>항해 장부(<code>[5]</code>). 순자산 기준 목표 진행률, 추천 교역 항로, 전적(승리·나포·격침·의뢰·점령·돌파), 22개 항구 도감을 제공합니다.</figcaption>
+        </figure>
+        <ul>
+          <li><strong>입문 가이드 체크리스트:</strong> 항해 화면 좌측 상단에서 접기/닫기(<code>localStorage</code> 저장) 가능한 5단계 가이드(특산물 매입 → 타 항구 입항 → 차익 실현 → 항해사/의뢰 → 선박 승급)를 제공합니다.</li>
+          <li><strong>자동 저장 & 수동 슬롯 3개:</strong> 브라우저 <code>localStorage</code>에 자동 저장되며, 상단 <strong>저장</strong> 버튼으로 수동 슬롯 3개를 관리할 수 있습니다.</li>
+          <li><strong>JSON 내보내기 / 가져오기:</strong> 저장 스키마 <strong><code>v4</code></strong>를 사용하며, 이전 버전(<code>v1~v3</code>) 세이브 JSON을 불러와도 좌표·외교·의뢰 필드가 무손실 자동 마이그레이션됩니다.</li>
+        </ul>
+      </section>
+
+      <!-- REF: PORTS -->
+      <section id="ref-ports" class="section">
+        <div class="section-header">
+          <h2 class="font-serif-kr">11. 5대양 22개 항구 도감</h2>
+          <span class="sec-tag">Reference · Ports</span>
+        </div>
+        <div class="filter-bar">
+          <button type="button" class="filter-btn is-active" data-filter="all">전체 (22)</button>
+<button type="button" class="filter-btn" data-filter="mediterranean">지중해 · 이베리아 (10)</button>
+<button type="button" class="filter-btn" data-filter="atlantic">대서양 (2)</button>
+<button type="button" class="filter-btn" data-filter="caribbean">카리브해 (3)</button>
+<button type="button" class="filter-btn" data-filter="west_africa">서아프리카 · 희망봉 (3)</button>
+<button type="button" class="filter-btn" data-filter="indian_ocean">인도양 · 아라비아해 (4)</button>
+          <input id="portSearch" class="search-input" type="search" placeholder="항구·세력·특산물 검색 (예: 사금, 자유항, 캘리컷)" />
+        </div>
+        <p class="cell-sub">표시 중: <strong id="portVisibleCount">22</strong> / 22개 항구 (항구 점령으로 플레이 중 지배 세력이 바뀔 수 있습니다.)</p>
+        <div class="table-wrap">
+          <table id="ports-table">
+            <thead>
+              <tr>
+                <th>항구</th>
+                <th>해역</th>
+                <th>초기 세력 · 문화권</th>
+                <th>특징</th>
+                <th>원산지 특산물</th>
+                <th class="num">최대 조선소</th>
+              </tr>
+            </thead>
+            <tbody>
+              
+      <tr data-region="mediterranean" data-search="리스본 lisbon 지중해 · 이베리아 포르투갈 왕국 소금 포도주 포르투갈">
+        <td>
+          <strong>리스본</strong>
+          <div class="cell-sub">Lisbon</div>
+        </td>
+        <td>지중해 · 이베리아</td>
+        <td>
+          <span class="faction-dot" style="background:#2f6b9a"></span>
+          포르투갈
+          <div class="cell-sub">포르투갈</div>
+        </td>
+        <td><span class="badge badge--indiaman">동인도선</span></td>
+        <td>소금, 포도주</td>
+        <td class="num">T6</td>
+      </tr>
+
+      <tr data-region="mediterranean" data-search="세비야 seville 지중해 · 이베리아 에스파냐 왕국 올리브유 카스티야">
+        <td>
+          <strong>세비야</strong>
+          <div class="cell-sub">Seville</div>
+        </td>
+        <td>지중해 · 이베리아</td>
+        <td>
+          <span class="faction-dot" style="background:#b43a2b"></span>
+          에스파냐
+          <div class="cell-sub">카스티야</div>
+        </td>
+        <td><span class="badge badge--gold">갤리온</span></td>
+        <td>올리브유</td>
+        <td class="num">T5</td>
+      </tr>
+
+      <tr data-region="mediterranean" data-search="발렌시아 valencia 지중해 · 이베리아 에스파냐 왕국 소금 아라곤">
+        <td>
+          <strong>발렌시아</strong>
+          <div class="cell-sub">Valencia</div>
+        </td>
+        <td>지중해 · 이베리아</td>
+        <td>
+          <span class="faction-dot" style="background:#b43a2b"></span>
+          에스파냐
+          <div class="cell-sub">아라곤</div>
+        </td>
+        <td><span class="muted-dash">—</span></td>
+        <td>소금</td>
+        <td class="num">T3</td>
+      </tr>
+
+      <tr data-region="mediterranean" data-search="마르세유 marseille 지중해 · 이베리아 프랑스 왕국 포도주 프랑스">
+        <td>
+          <strong>마르세유</strong>
+          <div class="cell-sub">Marseille</div>
+        </td>
+        <td>지중해 · 이베리아</td>
+        <td>
+          <span class="faction-dot" style="background:#3d5a99"></span>
+          프랑스
+          <div class="cell-sub">프랑스</div>
+        </td>
+        <td><span class="muted-dash">—</span></td>
+        <td>포도주</td>
+        <td class="num">T4</td>
+      </tr>
+
+      <tr data-region="mediterranean" data-search="제노바 genoa 지중해 · 이베리아 제노바 공화국 목재 제노바">
+        <td>
+          <strong>제노바</strong>
+          <div class="cell-sub">Genoa</div>
+        </td>
+        <td>지중해 · 이베리아</td>
+        <td>
+          <span class="faction-dot" style="background:#c05621"></span>
+          제노바
+          <div class="cell-sub">제노바</div>
+        </td>
+        <td><span class="badge badge--indiaman">동인도선</span></td>
+        <td>목재</td>
+        <td class="num">T6</td>
+      </tr>
+
+      <tr data-region="mediterranean" data-search="베네치아 venice 지중해 · 이베리아 베네치아 공화국 유리 공예 베네치아">
+        <td>
+          <strong>베네치아</strong>
+          <div class="cell-sub">Venice</div>
+        </td>
+        <td>지중해 · 이베리아</td>
+        <td>
+          <span class="faction-dot" style="background:#8b1e3f"></span>
+          베네치아
+          <div class="cell-sub">베네치아</div>
+        </td>
+        <td><span class="badge badge--indiaman">동인도선</span></td>
+        <td>유리 공예</td>
+        <td class="num">T6</td>
+      </tr>
+
+      <tr data-region="mediterranean" data-search="라구사 ragusa 지중해 · 이베리아 자유무역 도시 목재 라구사">
+        <td>
+          <strong>라구사</strong>
+          <div class="cell-sub">Ragusa</div>
+        </td>
+        <td>지중해 · 이베리아</td>
+        <td>
+          <span class="faction-dot" style="background:#a1824a"></span>
+          자유항
+          <div class="cell-sub">라구사</div>
+        </td>
+        <td><span class="badge badge--free">자유항</span></td>
+        <td>목재</td>
+        <td class="num">T4</td>
+      </tr>
+
+      <tr data-region="mediterranean" data-search="나폴리 naples 지중해 · 이베리아 에스파냐 왕국 올리브유 포도주 나폴리">
+        <td>
+          <strong>나폴리</strong>
+          <div class="cell-sub">Naples</div>
+        </td>
+        <td>지중해 · 이베리아</td>
+        <td>
+          <span class="faction-dot" style="background:#b43a2b"></span>
+          에스파냐
+          <div class="cell-sub">나폴리</div>
+        </td>
+        <td><span class="muted-dash">—</span></td>
+        <td>올리브유, 포도주</td>
+        <td class="num">T4</td>
+      </tr>
+
+      <tr data-region="mediterranean" data-search="튀니스 tunis 지중해 · 이베리아 바르바리 무법단 소금 곡물 북아프리카">
+        <td>
+          <strong>튀니스</strong>
+          <div class="cell-sub">Tunis</div>
+        </td>
+        <td>지중해 · 이베리아</td>
+        <td>
+          <span class="faction-dot" style="background:#4b3e37"></span>
+          해적
+          <div class="cell-sub">북아프리카</div>
+        </td>
+        <td><span class="badge badge--outlaw">무법항</span></td>
+        <td>소금, 곡물</td>
+        <td class="num">T3</td>
+      </tr>
+
+      <tr data-region="mediterranean" data-search="알렉산드리아 alexandria 지중해 · 이베리아 이집트 술탄국 곡물 비단 향신료 커피 이집트">
+        <td>
+          <strong>알렉산드리아</strong>
+          <div class="cell-sub">Alexandria</div>
+        </td>
+        <td>지중해 · 이베리아</td>
+        <td>
+          <span class="faction-dot" style="background:#2f6f4e"></span>
+          이집트
+          <div class="cell-sub">이집트</div>
+        </td>
+        <td><span class="badge badge--gold">갤리온</span></td>
+        <td>곡물, 비단, 향신료, 커피</td>
+        <td class="num">T5</td>
+      </tr>
+
+      <tr data-region="atlantic" data-search="아조레스 azores 대서양 포르투갈 왕국 소금 포르투갈">
+        <td>
+          <strong>아조레스</strong>
+          <div class="cell-sub">Azores</div>
+        </td>
+        <td>대서양</td>
+        <td>
+          <span class="faction-dot" style="background:#2f6b9a"></span>
+          포르투갈
+          <div class="cell-sub">포르투갈</div>
+        </td>
+        <td><span class="muted-dash">—</span></td>
+        <td>소금</td>
+        <td class="num">T4</td>
+      </tr>
+
+      <tr data-region="atlantic" data-search="마데이라 madeira 대서양 포르투갈 왕국 포도주 설탕 포르투갈">
+        <td>
+          <strong>마데이라</strong>
+          <div class="cell-sub">Madeira</div>
+        </td>
+        <td>대서양</td>
+        <td>
+          <span class="faction-dot" style="background:#2f6b9a"></span>
+          포르투갈
+          <div class="cell-sub">포르투갈</div>
+        </td>
+        <td><span class="muted-dash">—</span></td>
+        <td>포도주, 설탕</td>
+        <td class="num">T4</td>
+      </tr>
+
+      <tr data-region="caribbean" data-search="아바나 havana 카리브해 에스파냐 왕국 목재 설탕 에스파냐 식민지">
+        <td>
+          <strong>아바나</strong>
+          <div class="cell-sub">Havana</div>
+        </td>
+        <td>카리브해</td>
+        <td>
+          <span class="faction-dot" style="background:#b43a2b"></span>
+          에스파냐
+          <div class="cell-sub">에스파냐 식민지</div>
+        </td>
+        <td><span class="badge badge--gold">갤리온</span></td>
+        <td>목재, 설탕</td>
+        <td class="num">T5</td>
+      </tr>
+
+      <tr data-region="caribbean" data-search="포트로열 port royal 카리브해 바르바리 무법단 설탕 카리브 무법항">
+        <td>
+          <strong>포트로열</strong>
+          <div class="cell-sub">Port Royal</div>
+        </td>
+        <td>카리브해</td>
+        <td>
+          <span class="faction-dot" style="background:#4b3e37"></span>
+          해적
+          <div class="cell-sub">카리브 무법항</div>
+        </td>
+        <td><span class="badge badge--outlaw">무법항</span></td>
+        <td>설탕</td>
+        <td class="num">T4</td>
+      </tr>
+
+      <tr data-region="caribbean" data-search="산토도밍고 santo domingo 카리브해 프랑스 왕국 설탕 커피 프랑스 · 신대륙">
+        <td>
+          <strong>산토도밍고</strong>
+          <div class="cell-sub">Santo Domingo</div>
+        </td>
+        <td>카리브해</td>
+        <td>
+          <span class="faction-dot" style="background:#3d5a99"></span>
+          프랑스
+          <div class="cell-sub">프랑스 · 신대륙</div>
+        </td>
+        <td><span class="muted-dash">—</span></td>
+        <td>설탕, 커피</td>
+        <td class="num">T4</td>
+      </tr>
+
+      <tr data-region="west_africa" data-search="카보베르데 cape verde 서아프리카 · 희망봉 포르투갈 왕국 소금 포르투갈 · 서아프리카">
+        <td>
+          <strong>카보베르데</strong>
+          <div class="cell-sub">Cape Verde</div>
+        </td>
+        <td>서아프리카 · 희망봉</td>
+        <td>
+          <span class="faction-dot" style="background:#2f6b9a"></span>
+          포르투갈
+          <div class="cell-sub">포르투갈 · 서아프리카</div>
+        </td>
+        <td><span class="muted-dash">—</span></td>
+        <td>소금</td>
+        <td class="num">T4</td>
+      </tr>
+
+      <tr data-region="west_africa" data-search="엘미나 elmina 서아프리카 · 희망봉 포르투갈 왕국 목재 사금 황금 해안">
+        <td>
+          <strong>엘미나</strong>
+          <div class="cell-sub">Elmina</div>
+        </td>
+        <td>서아프리카 · 희망봉</td>
+        <td>
+          <span class="faction-dot" style="background:#2f6b9a"></span>
+          포르투갈
+          <div class="cell-sub">황금 해안</div>
+        </td>
+        <td><span class="muted-dash">—</span></td>
+        <td>목재, 사금</td>
+        <td class="num">T4</td>
+      </tr>
+
+      <tr data-region="west_africa" data-search="케이프타운 cape town 서아프리카 · 희망봉 자유무역 도시 곡물 자유 보급항">
+        <td>
+          <strong>케이프타운</strong>
+          <div class="cell-sub">Cape Town</div>
+        </td>
+        <td>서아프리카 · 희망봉</td>
+        <td>
+          <span class="faction-dot" style="background:#a1824a"></span>
+          자유항
+          <div class="cell-sub">자유 보급항</div>
+        </td>
+        <td><span class="badge badge--free">자유항</span></td>
+        <td>곡물</td>
+        <td class="num">T4</td>
+      </tr>
+
+      <tr data-region="indian_ocean" data-search="잔지바르 zanzibar 인도양 · 아라비아해 이집트 술탄국 향신료 커피 스와힐리 · 이집트권">
+        <td>
+          <strong>잔지바르</strong>
+          <div class="cell-sub">Zanzibar</div>
+        </td>
+        <td>인도양 · 아라비아해</td>
+        <td>
+          <span class="faction-dot" style="background:#2f6f4e"></span>
+          이집트
+          <div class="cell-sub">스와힐리 · 이집트권</div>
+        </td>
+        <td><span class="muted-dash">—</span></td>
+        <td>향신료, 커피</td>
+        <td class="num">T4</td>
+      </tr>
+
+      <tr data-region="indian_ocean" data-search="호르무즈 hormuz 인도양 · 아라비아해 이집트 술탄국 비단 커피 페르시아만">
+        <td>
+          <strong>호르무즈</strong>
+          <div class="cell-sub">Hormuz</div>
+        </td>
+        <td>인도양 · 아라비아해</td>
+        <td>
+          <span class="faction-dot" style="background:#2f6f4e"></span>
+          이집트
+          <div class="cell-sub">페르시아만</div>
+        </td>
+        <td><span class="muted-dash">—</span></td>
+        <td>비단, 커피</td>
+        <td class="num">T4</td>
+      </tr>
+
+      <tr data-region="indian_ocean" data-search="고아 goa 인도양 · 아라비아해 포르투갈 왕국 비단 향신료 홍차 포르투갈 · 인도">
+        <td>
+          <strong>고아</strong>
+          <div class="cell-sub">Goa</div>
+        </td>
+        <td>인도양 · 아라비아해</td>
+        <td>
+          <span class="faction-dot" style="background:#2f6b9a"></span>
+          포르투갈
+          <div class="cell-sub">포르투갈 · 인도</div>
+        </td>
+        <td><span class="badge badge--indiaman">동인도선</span></td>
+        <td>비단, 향신료, 홍차</td>
+        <td class="num">T6</td>
+      </tr>
+
+      <tr data-region="indian_ocean" data-search="캘리컷 calicut 인도양 · 아라비아해 자유무역 도시 비단 향신료 홍차 자유 무역항 · 말라바르">
+        <td>
+          <strong>캘리컷</strong>
+          <div class="cell-sub">Calicut</div>
+        </td>
+        <td>인도양 · 아라비아해</td>
+        <td>
+          <span class="faction-dot" style="background:#a1824a"></span>
+          자유항
+          <div class="cell-sub">자유 무역항 · 말라바르</div>
+        </td>
+        <td><span class="badge badge--free">자유항</span> <span class="badge badge--indiaman">동인도선</span></td>
+        <td>비단, 향신료, 홍차</td>
+        <td class="num">T6</td>
+      </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- REF: GOODS -->
+      <section id="ref-goods" class="section">
+        <div class="section-header">
+          <h2 class="font-serif-kr">12. 교역품 12종 표</h2>
+          <span class="sec-tag">Reference · Goods</span>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>품목</th>
+                <th>분류</th>
+                <th class="num">기준가</th>
+                <th>원산지 항구</th>
+                <th>설명</th>
+              </tr>
+            </thead>
+            <tbody>
+              
+      <tr>
+        <td><strong>소금</strong><div class="cell-sub">Salt</div></td>
+        <td><span class="badge badge--cat-staple">생필품</span></td>
+        <td class="num">24 d</td>
+        <td>리스본, 발렌시아, 튀니스, 아조레스, 카보베르데</td>
+        <td class="desc-cell">항해 식량 보존과 교역의 기본이 되는 바다 소금입니다.</td>
+      </tr>
+
+      <tr>
+        <td><strong>곡물</strong><div class="cell-sub">Grain</div></td>
+        <td><span class="badge badge--cat-staple">생필품</span></td>
+        <td class="num">20 d</td>
+        <td>튀니스, 알렉산드리아, 케이프타운</td>
+        <td class="desc-cell">나일 삼각주와 북아프리카에서 대량 생산되는 밀과 보리입니다.</td>
+      </tr>
+
+      <tr>
+        <td><strong>목재</strong><div class="cell-sub">Timber</div></td>
+        <td><span class="badge badge--cat-material">원자재</span></td>
+        <td class="num">36 d</td>
+        <td>제노바, 라구사, 아바나, 엘미나</td>
+        <td class="desc-cell">아드리아해와 리구리아 산지에서 벌채한 선박 건조용 참나무입니다.</td>
+      </tr>
+
+      <tr>
+        <td><strong>올리브유</strong><div class="cell-sub">Olive Oil</div></td>
+        <td><span class="badge badge--cat-specialty">특산물</span></td>
+        <td class="num">44 d</td>
+        <td>세비야, 나폴리</td>
+        <td class="desc-cell">이베리아와 이탈리아 해안의 태양을 머금은 고급 기름입니다.</td>
+      </tr>
+
+      <tr>
+        <td><strong>포도주</strong><div class="cell-sub">Wine</div></td>
+        <td><span class="badge badge--cat-specialty">특산물</span></td>
+        <td class="num">52 d</td>
+        <td>리스본, 마르세유, 나폴리, 마데이라</td>
+        <td class="desc-cell">오크통에 숙성해 장기 항해에도 변질되지 않는 지중해 명주입니다.</td>
+      </tr>
+
+      <tr>
+        <td><strong>유리 공예</strong><div class="cell-sub">Glassware</div></td>
+        <td><span class="badge badge--cat-artisan">공예품</span></td>
+        <td class="num">84 d</td>
+        <td>베네치아</td>
+        <td class="desc-cell">베네치아 무라노 장인들이 빚어낸 투명한 사치품입니다.</td>
+      </tr>
+
+      <tr>
+        <td><strong>비단</strong><div class="cell-sub">Silk</div></td>
+        <td><span class="badge badge--cat-luxury">사치품</span></td>
+        <td class="num">128 d</td>
+        <td>알렉산드리아, 호르무즈, 고아, 캘리컷</td>
+        <td class="desc-cell">동방 대상로를 거쳐 지중해로 유입되는 최고급 직물입니다.</td>
+      </tr>
+
+      <tr>
+        <td><strong>향신료</strong><div class="cell-sub">Spices</div></td>
+        <td><span class="badge badge--cat-luxury">사치품</span></td>
+        <td class="num">168 d</td>
+        <td>알렉산드리아, 잔지바르, 고아, 캘리컷</td>
+        <td class="desc-cell">후추·계피·정향 등 황금에 비견되는 동방의 희귀 향신료입니다.</td>
+      </tr>
+
+      <tr>
+        <td><strong>설탕</strong><div class="cell-sub">Sugar</div></td>
+        <td><span class="badge badge--cat-specialty">특산물</span></td>
+        <td class="num">64 d</td>
+        <td>마데이라, 아바나, 포트로열, 산토도밍고</td>
+        <td class="desc-cell">마데이라와 카리브해 플랜테이션에서 정제되는 귀한 사탕수수 설탕입니다.</td>
+      </tr>
+
+      <tr>
+        <td><strong>사금</strong><div class="cell-sub">Gold Dust</div></td>
+        <td><span class="badge badge--cat-luxury">사치품</span></td>
+        <td class="num">212 d</td>
+        <td>엘미나</td>
+        <td class="desc-cell">서아프리카 황금 해안에서 채취한 고순도 사금입니다. 유럽 전역에서 최고가에 거래됩니다.</td>
+      </tr>
+
+      <tr>
+        <td><strong>커피</strong><div class="cell-sub">Coffee</div></td>
+        <td><span class="badge badge--cat-specialty">특산물</span></td>
+        <td class="num">96 d</td>
+        <td>알렉산드리아, 산토도밍고, 잔지바르, 호르무즈</td>
+        <td class="desc-cell">아라비아와 동아프리카 고지대에서 들여온 향기로운 원두입니다.</td>
+      </tr>
+
+      <tr>
+        <td><strong>홍차</strong><div class="cell-sub">Tea</div></td>
+        <td><span class="badge badge--cat-luxury">사치품</span></td>
+        <td class="num">148 d</td>
+        <td>고아, 캘리컷</td>
+        <td class="desc-cell">인도양 교역망을 타고 모이는 최고급 찻잎으로, 서유럽과 지중해 귀족들이 선망합니다.</td>
+      </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- REF: SHIPS -->
+      <section id="ref-ships" class="section">
+        <div class="section-header">
+          <h2 class="font-serif-kr">13. 선박 7종 제원표</h2>
+          <span class="sec-tag">Reference · Ships</span>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>선종</th>
+                <th class="num">티어</th>
+                <th class="num">가격</th>
+                <th class="num">적재량</th>
+                <th class="num">내구도</th>
+                <th class="num">항속</th>
+                <th class="num">풍향 효율</th>
+                <th class="num">선원</th>
+                <th class="num">포문</th>
+                <th class="num">선실</th>
+                <th class="num">보급</th>
+              </tr>
+            </thead>
+            <tbody>
+              
+      <tr class="">
+        <td><strong>카라벨</strong><div class="cell-sub">Caravel</div></td>
+        <td class="num">T1</td>
+        <td class="num">1,200 d</td>
+        <td class="num">45</td>
+        <td class="num">100</td>
+        <td class="num">118</td>
+        <td class="num">100%</td>
+        <td class="num">6–18</td>
+        <td class="num">4</td>
+        <td class="num">6</td>
+        <td class="num">1x</td>
+      </tr>
+
+      <tr class="">
+        <td><strong>코그</strong><div class="cell-sub">Cog</div></td>
+        <td class="num">T2</td>
+        <td class="num">3,200 d</td>
+        <td class="num">90</td>
+        <td class="num">145</td>
+        <td class="num">104</td>
+        <td class="num">94%</td>
+        <td class="num">8–24</td>
+        <td class="num">6</td>
+        <td class="num">8</td>
+        <td class="num">1.3x</td>
+      </tr>
+
+      <tr class="">
+        <td><strong>브리간틴</strong><div class="cell-sub">Brigantine</div></td>
+        <td class="num">T3</td>
+        <td class="num">6,200 d</td>
+        <td class="num">78</td>
+        <td class="num">140</td>
+        <td class="num">152</td>
+        <td class="num">115%</td>
+        <td class="num">10–30</td>
+        <td class="num">10</td>
+        <td class="num">9</td>
+        <td class="num">1.5x</td>
+      </tr>
+
+      <tr class="">
+        <td><strong>캐랙</strong><div class="cell-sub">Carrack</div></td>
+        <td class="num">T4</td>
+        <td class="num">12,800 d</td>
+        <td class="num">155</td>
+        <td class="num">230</td>
+        <td class="num">122</td>
+        <td class="num">102%</td>
+        <td class="num">14–42</td>
+        <td class="num">14</td>
+        <td class="num">12</td>
+        <td class="num">2.1x</td>
+      </tr>
+
+      <tr class="">
+        <td><strong>프리깃</strong><div class="cell-sub">Frigate</div></td>
+        <td class="num">T4</td>
+        <td class="num">15,800 d</td>
+        <td class="num">112</td>
+        <td class="num">280</td>
+        <td class="num">148</td>
+        <td class="num">114%</td>
+        <td class="num">16–48</td>
+        <td class="num">20</td>
+        <td class="num">14</td>
+        <td class="num">2.2x</td>
+      </tr>
+
+      <tr class="highlight-row">
+        <td><strong>갤리온</strong> <span class="badge badge--gold">목표</span><div class="cell-sub">Galleon</div></td>
+        <td class="num">T5</td>
+        <td class="num">24,500 d</td>
+        <td class="num">240</td>
+        <td class="num">330</td>
+        <td class="num">138</td>
+        <td class="num">108%</td>
+        <td class="num">20–60</td>
+        <td class="num">22</td>
+        <td class="num">15</td>
+        <td class="num">2.8x</td>
+      </tr>
+
+      <tr class="highlight-row">
+        <td><strong>동인도 무역선</strong> <span class="badge badge--gold">목표</span><div class="cell-sub">East Indiaman</div></td>
+        <td class="num">T6</td>
+        <td class="num">42,000 d</td>
+        <td class="num">360</td>
+        <td class="num">440</td>
+        <td class="num">136</td>
+        <td class="num">110%</td>
+        <td class="num">26–76</td>
+        <td class="num">26</td>
+        <td class="num">18</td>
+        <td class="num">3.4x</td>
+      </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- REF: OFFICERS -->
+      <section id="ref-officers" class="section">
+        <div class="section-header">
+          <h2 class="font-serif-kr">14. 항해사 10인 목록</h2>
+          <span class="sec-tag">Reference · Officers</span>
+        </div>
+        <div class="card-grid">
+          
+      <div class="officer-card">
+        <div class="officer-card__top">
+          <div class="portrait" style="background:#284b63">VG</div>
+          <div>
+            <h4>바스코 다 가마 <span class="badge badge--gold">실존</span></h4>
+            <div class="en-sub">항해사 · 포르투갈 · 실존 인물</div>
+          </div>
+          <div class="officer-cost">650 d</div>
+        </div>
+        <p>험난한 원양의 바람을 읽는 전설적인 항해가입니다. 항속과 풍향 대응력을 높여 줍니다.</p>
+        <div class="bonus-row"><span class="bonus-chip">항속 +12%</span> <span class="bonus-chip">풍향 대응 +10%</span></div>
+        <div class="cell-sub">출몰 선호 항구: 리스본, 세비야</div>
+      </div>
+
+      <div class="officer-card">
+        <div class="officer-card__top">
+          <div class="portrait" style="background:#6e2c2c">FD</div>
+          <div>
+            <h4>프랜시스 드레이크 <span class="badge badge--gold">실존</span></h4>
+            <div class="en-sub">포술장 · 잉글랜드 · 실존 인물</div>
+          </div>
+          <div class="officer-cost">720 d</div>
+        </div>
+        <p>날카로운 포격 전술로 이름을 떨친 선장입니다. 현측 포격 피해와 도주 판단을 강화합니다.</p>
+        <div class="bonus-row"><span class="bonus-chip">포격 피해 +18%</span> <span class="bonus-chip">도주 +15%</span></div>
+        <div class="cell-sub">출몰 선호 항구: 리스본, 발렌시아, 마르세유</div>
+      </div>
+
+      <div class="officer-card">
+        <div class="officer-card__top">
+          <div class="portrait" style="background:#3a5a40">IB</div>
+          <div>
+            <h4>이븐 바투타 <span class="badge badge--gold">실존</span></h4>
+            <div class="en-sub">재무관 · 모로코 · 실존 인물</div>
+          </div>
+          <div class="officer-cost">580 d</div>
+        </div>
+        <p>세 대륙의 시장을 누빈 대여행가입니다. 흥정과 보급 절감에 탁월합니다.</p>
+        <div class="bonus-row"><span class="bonus-chip">매입 할인 +6%</span> <span class="bonus-chip">보급 절감 +15%</span></div>
+        <div class="cell-sub">출몰 선호 항구: 튀니스, 알렉산드리아, 발렌시아</div>
+      </div>
+
+      <div class="officer-card">
+        <div class="officer-card__top">
+          <div class="portrait" style="background:#6d4c1c">ZH</div>
+          <div>
+            <h4>정화 <span class="badge badge--gold">실존</span></h4>
+            <div class="en-sub">항해사 · 명나라 · 실존 인물</div>
+          </div>
+          <div class="officer-cost">820 d</div>
+        </div>
+        <p>거대 보선 함대를 이끈 제독입니다. 대규모 보급 관리와 항해 효율을 극대화합니다.</p>
+        <div class="bonus-row"><span class="bonus-chip">보급 절감 +22%</span> <span class="bonus-chip">항속 +8%</span> <span class="bonus-chip">매각 할증 +4%</span></div>
+        <div class="cell-sub">출몰 선호 항구: 알렉산드리아, 베네치아</div>
+      </div>
+
+      <div class="officer-card">
+        <div class="officer-card__top">
+          <div class="portrait" style="background:#4a3b6b">AC</div>
+          <div>
+            <h4>알리체 콘타리니 <span class="badge badge--muted">가상</span></h4>
+            <div class="en-sub">재무관 · 베네치아 · 가상 인물</div>
+          </div>
+          <div class="officer-cost">460 d</div>
+        </div>
+        <p>무라노 상단 출신의 재무 서기입니다. 교역품 매입·매각 조건을 세밀하게 개선합니다.</p>
+        <div class="bonus-row"><span class="bonus-chip">매입 할인 +5%</span> <span class="bonus-chip">매각 할증 +6%</span></div>
+        <div class="cell-sub">출몰 선호 항구: 베네치아, 제노바, 라구사</div>
+      </div>
+
+      <div class="officer-card">
+        <div class="officer-card__top">
+          <div class="portrait" style="background:#3d405b">LF</div>
+          <div>
+            <h4>로렌초 페리 <span class="badge badge--muted">가상</span></h4>
+            <div class="en-sub">포술장 · 제노바 · 가상 인물</div>
+          </div>
+          <div class="officer-cost">480 d</div>
+        </div>
+        <p>제노바 공화국 조선소 출신의 포술장입니다. 대포 장전과 명중 보정에 능숙합니다.</p>
+        <div class="bonus-row"><span class="bonus-chip">포격 피해 +14%</span> <span class="bonus-chip">풍향 대응 +6%</span></div>
+        <div class="cell-sub">출몰 선호 항구: 제노바, 나폴리, 라구사</div>
+      </div>
+
+      <div class="officer-card">
+        <div class="officer-card__top">
+          <div class="portrait" style="background:#5c3d2e">TR</div>
+          <div>
+            <h4>타리크 알 라시드 <span class="badge badge--muted">가상</span></h4>
+            <div class="en-sub">갑판장 · 튀니스 · 가상 인물</div>
+          </div>
+          <div class="officer-cost">510 d</div>
+        </div>
+        <p>북아프리카 연안에서 백병전을 지휘해 온 갑판장입니다. 접현전 전투력과 사기 유지를 담당합니다.</p>
+        <div class="bonus-row"><span class="bonus-chip">백병전 +22%</span> <span class="bonus-chip">보급 절감 +8%</span></div>
+        <div class="cell-sub">출몰 선호 항구: 튀니스, 나폴리, 알렉산드리아</div>
+      </div>
+
+      <div class="officer-card">
+        <div class="officer-card__top">
+          <div class="portrait" style="background:#7b3f3f">CN</div>
+          <div>
+            <h4>카탈리나 나바로 <span class="badge badge--muted">가상</span></h4>
+            <div class="en-sub">갑판장 · 카스티야 · 가상 인물</div>
+          </div>
+          <div class="officer-cost">540 d</div>
+        </div>
+        <p>거친 선원들을 단숨에 장악하는 베테랑 갑판장입니다. 나포 전투와 급선회에 강합니다.</p>
+        <div class="bonus-row"><span class="bonus-chip">백병전 +16%</span> <span class="bonus-chip">도주 +12%</span> <span class="bonus-chip">항속 +6%</span></div>
+        <div class="cell-sub">출몰 선호 항구: 세비야, 발렌시아, 마르세유</div>
+      </div>
+
+      <div class="officer-card">
+        <div class="officer-card__top">
+          <div class="portrait" style="background:#1f4e5f">BD</div>
+          <div>
+            <h4>바르톨로메우 디아스 <span class="badge badge--gold">실존</span></h4>
+            <div class="en-sub">항해사 · 포르투갈 · 실존 인물</div>
+          </div>
+          <div class="officer-cost">920 d</div>
+        </div>
+        <p>폭풍의 곶(희망봉)을 최초로 돌아 인도양의 문을 연 개척자입니다. 원양 항속과 보급 효율을 크게 높입니다.</p>
+        <div class="bonus-row"><span class="bonus-chip">항속 +14%</span> <span class="bonus-chip">풍향 대응 +12%</span> <span class="bonus-chip">보급 절감 +10%</span></div>
+        <div class="cell-sub">출몰 선호 항구: 리스본, 카보베르데, 케이프타운, 마데이라</div>
+      </div>
+
+      <div class="officer-card">
+        <div class="officer-card__top">
+          <div class="portrait" style="background:#5a1f28">HM</div>
+          <div>
+            <h4>헨리 모건 <span class="badge badge--gold">실존</span></h4>
+            <div class="en-sub">포술장 · 웨일스 · 실존 인물</div>
+          </div>
+          <div class="officer-cost">980 d</div>
+        </div>
+        <p>카리브해를 호령한 전설적인 사략선장입니다. 포격 화력과 백병전 지휘에 독보적입니다.</p>
+        <div class="bonus-row"><span class="bonus-chip">포격 피해 +22%</span> <span class="bonus-chip">백병전 +18%</span></div>
+        <div class="cell-sub">출몰 선호 항구: 포트로열, 아바나, 산토도밍고, 세비야</div>
+      </div>
+        </div>
+      </section>
+
+      <!-- REF: FACTIONS -->
+      <section id="ref-factions" class="section">
+        <div class="section-header">
+          <h2 class="font-serif-kr">15. 세력 8곳 안내</h2>
+          <span class="sec-tag">Reference · Factions</span>
+        </div>
+        <div class="card-grid">
+          
+      <div class="faction-card">
+        <div class="faction-card__head">
+          <span class="crest" style="background:#2f6b9a">PT</span>
+          <div>
+            <h4>포르투갈 왕국</h4>
+            <span class="en-sub">Kingdom of Portugal · 본거지: 리스본</span>
+          </div>
+          <span class="badge badge--gold">메이저</span>
+        </div>
+        <p>대서양 항로 개척을 이끄는 해양 왕국. 리스본을 거점으로 향신료와 포도주 무역을 장악하려 합니다.</p>
+        <div class="stat-chips"><span>초기 국고 <strong>4,200</strong></span><span>초기 해군력 <strong>72</strong></span></div>
+      </div>
+
+      <div class="faction-card">
+        <div class="faction-card__head">
+          <span class="crest" style="background:#b43a2b">ES</span>
+          <div>
+            <h4>에스파냐 왕국</h4>
+            <span class="en-sub">Crown of Spain · 본거지: 세비야</span>
+          </div>
+          <span class="badge badge--gold">메이저</span>
+        </div>
+        <p>세비야·발렌시아·나폴리를 아우르는 지중해 최강대국. 프랑스와 패권을 다투며 강력한 함대를 유지합니다.</p>
+        <div class="stat-chips"><span>초기 국고 <strong>5,800</strong></span><span>초기 해군력 <strong>88</strong></span></div>
+      </div>
+
+      <div class="faction-card">
+        <div class="faction-card__head">
+          <span class="crest" style="background:#3d5a99">FR</span>
+          <div>
+            <h4>프랑스 왕국</h4>
+            <span class="en-sub">Kingdom of France · 본거지: 마르세유</span>
+          </div>
+          <span class="badge badge--gold">메이저</span>
+        </div>
+        <p>마르세유를 바탕으로 서지중해와 이탈리아 반도를 넘보는 왕국. 에스파냐와 잦은 사략전을 벌입니다.</p>
+        <div class="stat-chips"><span>초기 국고 <strong>4,600</strong></span><span>초기 해군력 <strong>70</strong></span></div>
+      </div>
+
+      <div class="faction-card">
+        <div class="faction-card__head">
+          <span class="crest" style="background:#c05621">GN</span>
+          <div>
+            <h4>제노바 공화국</h4>
+            <span class="en-sub">Republic of Genoa · 본거지: 제노바</span>
+          </div>
+          <span class="badge badge--gold">메이저</span>
+        </div>
+        <p>조선술과 금융업이 융성한 해양 공화국. 베네치아와 오랜 상업적 경쟁 관계에 있습니다.</p>
+        <div class="stat-chips"><span>초기 국고 <strong>4,400</strong></span><span>초기 해군력 <strong>64</strong></span></div>
+      </div>
+
+      <div class="faction-card">
+        <div class="faction-card__head">
+          <span class="crest" style="background:#8b1e3f">VN</span>
+          <div>
+            <h4>베네치아 공화국</h4>
+            <span class="en-sub">Republic of Venice · 본거지: 베네치아</span>
+          </div>
+          <span class="badge badge--gold">메이저</span>
+        </div>
+        <p>아드리아해의 여왕이자 동방 무역의 중개자. 정교한 갤리 함대와 부유한 국고를 자랑합니다.</p>
+        <div class="stat-chips"><span>초기 국고 <strong>5,000</strong></span><span>초기 해군력 <strong>74</strong></span></div>
+      </div>
+
+      <div class="faction-card">
+        <div class="faction-card__head">
+          <span class="crest" style="background:#2f6f4e">EG</span>
+          <div>
+            <h4>이집트 술탄국</h4>
+            <span class="en-sub">Mamluk Sultanate · 본거지: 알렉산드리아</span>
+          </div>
+          <span class="badge badge--gold">메이저</span>
+        </div>
+        <p>나일강 하구 알렉산드리아를 지배하는 동방 교역의 관문. 향신료와 비단의 핵심 공급처입니다.</p>
+        <div class="stat-chips"><span>초기 국고 <strong>5,200</strong></span><span>초기 해군력 <strong>76</strong></span></div>
+      </div>
+
+      <div class="faction-card">
+        <div class="faction-card__head">
+          <span class="crest" style="background:#a1824a">FA</span>
+          <div>
+            <h4>자유무역 도시</h4>
+            <span class="en-sub">Free Trade City · 본거지: 라구사</span>
+          </div>
+          <span class="badge badge--muted">중립/무법</span>
+        </div>
+        <p>어느 강대국에도 속하지 않는 중립 자유항. 모든 항해사와 사면 중개인을 받아들입니다.</p>
+        <div class="stat-chips"><span>입항 특전 <strong>적대 시에도 입항·사면 중개 가능</strong></span></div>
+      </div>
+
+      <div class="faction-card">
+        <div class="faction-card__head">
+          <span class="crest" style="background:#4b3e37">PX</span>
+          <div>
+            <h4>바르바리 무법단</h4>
+            <span class="en-sub">Barbary Outlaws · 본거지: 튀니스</span>
+          </div>
+          <span class="badge badge--muted">중립/무법</span>
+        </div>
+        <p>국적 불문 상선을 노리는 무법자들의 느슨한 연대. 튀니스 무법항에서는 현상수배자도 은신과 사면 거래가 가능합니다.</p>
+        <div class="stat-chips"><span>입항 특전 <strong>적대 시에도 입항·사면 중개 가능</strong></span></div>
+      </div>
+        </div>
+      </section>
+
+      <!-- LOCAL & AI PLAYTEST -->
+      <section id="local-dev" class="section">
+        <div class="section-header">
+          <h2 class="font-serif-kr">16. 로컬 실행 · AI 자율 플레이테스트</h2>
+          <span class="sec-tag">Developer & QA</span>
+        </div>
+        <p>소스 코드를 내려받아 로컬에서 실행하거나, 내장 MCP 서버로 AI 에이전트가 자율 플레이테스트를 수행할 수 있습니다.</p>
+        <pre><code>git clone https://github.com/SaehwanPark/salt-and-sovereign.git
+cd salt-and-sovereign
+npm install
+npm run dev          # 로컬 개발 서버 (http://localhost:5173)
+npm run typecheck    # TypeScript strict 검사
+npm run lint         # ESLint 검사
+npm run test         # Vitest 코어 계약 테스트
+npm run build        # 프로덕션 빌드</code></pre>
+        <ul>
+          <li><strong>브라우저 플레이테스트 모드:</strong> 개발 서버 URL에 <code>?playtest=1</code> (선택: <code>&amp;mode=inspector&amp;seed=1234&amp;port=lisbon</code>)을 붙이면 <code>window.__SALT_PLAYTEST__</code> 브리지가 활성화됩니다.</li>
+          <li><strong>Headless MCP 서버:</strong> <code>npm run mcp:build &amp;&amp; npm run mcp:playtest</code> 명령으로 stdio JSON-RPC 2.0 서버를 실행할 수 있습니다.</li>
+        </ul>
+      </section>
+
+      <!-- FAQ -->
+      <section id="faq" class="section">
+        <div class="section-header">
+          <h2 class="font-serif-kr">17. 자주 묻는 질문 (FAQ)</h2>
+          <span class="sec-tag">FAQ</span>
+        </div>
+        <div class="card-grid">
+          <div class="info-card">
+            <h4>Q. 모든 국가와 적대가 되어 입항할 곳이 없어요.</h4>
+            <p><strong>튀니스·포트로열(무법항)</strong>과 <strong>라구사·케이프타운·캘리컷(자유항)</strong>은 언제든 입항 가능합니다. 그곳의 총독부 탭에서 <strong>사면/뇌물</strong>로 관계를 회복하거나 <strong>위장 깃발</strong>을 사용해 보세요.</p>
+          </div>
+          <div class="info-card">
+            <h4>Q. 지중해에서 인도양으로 가는데 수에즈가 막혀 있어요.</h4>
+            <p>고증에 따라 수에즈 운하 개통 전 시대를 반영해 지협이 육지로 닫혀 있습니다. 서아프리카 <strong>엘미나</strong>와 <strong>케이프타운(희망봉)</strong>을 우회해 인도양으로 진입하세요.</p>
+          </div>
+          <div class="info-card">
+            <h4>Q. 이전 버전(v0.3~v0.5) 세이브 파일을 이어서 할 수 있나요?</h4>
+            <p>네. 스키마 <code>v4</code> 마이그레이션이 내장되어 있어 v1~v3 세이브의 지중해 좌표를 자동 변환하고 외교·지배권·의뢰 데이터를 무손실로 보충합니다.</p>
+          </div>
+          <div class="info-card">
+            <h4>Q. 항구창이 화면 위쪽 HUD와 겹쳐 보여요.</h4>
+            <p>데스크톱 해상도(<code>1440×900</code> 이상) 또는 브라우저 확대/축소(<code>90%</code>)를 사용하면 상단 HUD와 겹침 없이 전체 화면을 쾌적하게 볼 수 있습니다.</p>
+          </div>
+        </div>
+      </section>
+
+      <footer class="footer">
+        <p>
+          <strong>소금과 소버린 (Salt and Sovereign)</strong> · v0.6.0 · MIT License<br />
+          <a href="https://github.com/SaehwanPark/salt-and-sovereign" target="_blank" rel="noopener">GitHub</a> ·
+          <a href="https://github.com/SaehwanPark/salt-and-sovereign/releases/tag/v0.6.0" target="_blank" rel="noopener">릴리즈 노트</a> ·
+          <a href="https://github.com/SaehwanPark/salt-and-sovereign/blob/main/CHANGELOG.md" target="_blank" rel="noopener">CHANGELOG</a> ·
+          <a href="https://github.com/SaehwanPark/salt-and-sovereign/issues" target="_blank" rel="noopener">이슈 제보</a>
+        </p>
+      </footer>
+    </main>
+  </div>
+
+  <div id="lightbox" class="lightbox" role="dialog" aria-modal="true" aria-label="스크린샷 확대 보기">
+    <img id="lightboxImg" alt="" />
+    <div id="lightboxCap" class="lightbox-caption"></div>
+  </div>
+
+  <script src="manual.js"></script>
+</body>
+</html>
