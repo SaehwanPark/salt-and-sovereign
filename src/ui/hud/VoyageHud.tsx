@@ -428,7 +428,7 @@ export function VoyageHud({
                     key={f.id}
                     cx={f.x}
                     cy={f.y}
-                    r={f.kind === 'named_pirate' ? 26 : 19}
+                    r={f.kind === 'named_pirate' || f.kind === 'rival' ? 28 : 20}
                     fill={
                       f.kind === 'merchant'
                         ? '#5ec2b7'
@@ -438,7 +438,9 @@ export function VoyageHud({
                             ? '#f59e0b'
                             : f.kind === 'named_pirate'
                               ? '#ffaa33'
-                              : '#e06c64'
+                              : f.kind === 'rival'
+                                ? '#c084fc'
+                                : '#e06c64'
                     }
                     stroke="#0b1c2c"
                     strokeWidth="6"

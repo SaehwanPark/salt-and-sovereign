@@ -393,6 +393,7 @@ export function buildNpcShipSpriteCanvas(kind: NpcFleetKind): HTMLCanvasElement 
     privateer: { hull: '#4a2c22', trim: '#d4a23c', sail: '#f0e2c8', pennant: '#d97706', hl: 14, hw: 6, masts: 2 },
     pirate: { hull: '#2b211e', trim: '#8a2323', sail: '#333138', pennant: '#d64545', hl: 13, hw: 5.5, masts: 2 },
     named_pirate: { hull: '#1f1716', trim: '#d4a23c', sail: '#7a1c1c', pennant: '#f4c95d', hl: 16, hw: 6.8, masts: 3 },
+    rival: { hull: '#261a38', trim: '#e9c46a', sail: '#e6ddf5', pennant: '#c084fc', hl: 16, hw: 6.8, masts: 3 },
   };
   const cfg = palette[kind];
 
@@ -426,7 +427,7 @@ export function buildNpcShipSpriteCanvas(kind: NpcFleetKind): HTMLCanvasElement 
     const mx = positions[i]!;
     const span = cfg.hw * (i === 1 ? 1.48 : 1.2);
     ctx.fillStyle = cfg.sail;
-    ctx.strokeStyle = kind === 'named_pirate' ? '#e9c46a' : '#241c14';
+    ctx.strokeStyle = kind === 'named_pirate' || kind === 'rival' ? '#e9c46a' : '#241c14';
     ctx.lineWidth = 0.9;
     ctx.beginPath();
     ctx.moveTo(mx - 1, -span);

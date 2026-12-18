@@ -1,6 +1,7 @@
 import { clamp } from '../geometry.ts';
 import { getUsedCargo, advanceMarketsOneDay } from '../economy/market.ts';
 import { advanceWorldEventsOneDay } from '../economy/events.ts';
+import { refreshQuests } from '../world/quests.ts';
 import { getPortTariffAdjustment } from '../diplomacy/factions.ts';
 import { advanceMacroFactionAi } from '../diplomacy/macroAi.ts';
 import { getDefaultCabins, getEffectiveShipStats } from './cabins.ts';
@@ -238,6 +239,8 @@ export function restAtPort(
   let diplomacy = state.diplomacy;
   let npcFleets = state.npcFleets;
   let nextNpcFleetId = state.nextNpcFleetId;
+  let quests = state.quests;
+  let nextQuestId = state.nextQuestId;
   let privateersConverted = state.stats.privateersConverted;
   let extraLogs: { readonly id: number; readonly day: number; readonly text: string; readonly tone: 'info' | 'gold' | 'warning' }[] = [];
   let nextLogId = state.nextLogId;
@@ -300,6 +303,12 @@ export function restAtPort(
       })),
       ...extraLogs,
     ];
+    const qRefreshed = refreshQuests(
+      { quests, nextQuestId, npcFleets, day: nextDay },
+      data,
+    );
+    quests = qRefreshed.quests;
+    nextQuestId = qRefreshed.nextQuestId;
   }
 
   return ok({
@@ -321,6 +330,8 @@ export function restAtPort(
       diplomacy,
       npcFleets,
       nextNpcFleetId,
+      quests,
+      nextQuestId,
       stats: {
         ...state.stats,
         privateersConverted,

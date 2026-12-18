@@ -36,7 +36,9 @@ export function EncounterModal({
           ? `${enemyFaction?.shortName ?? ''} 사략함대`
           : fleet.kind === 'named_pirate'
             ? '★ 네임드 해적 두목'
-            : '무소속 해적선';
+            : fleet.kind === 'rival'
+              ? '♛ 네임드 라이벌 함대'
+              : '무소속 해적선';
 
   const headerClass =
     fleet.kind === 'merchant'
@@ -47,7 +49,9 @@ export function EncounterModal({
           ? 'bg-[#452815] border-[#f59e0b]'
           : fleet.kind === 'named_pirate'
             ? 'bg-[#421616] border-[#e9c46a]'
-            : 'bg-[#361b1b] border-[#d6635b]';
+            : fleet.kind === 'rival'
+              ? 'bg-[#2a1a42] border-[#c084fc]'
+              : 'bg-[#361b1b] border-[#d6635b]';
 
   return (
     <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
@@ -72,7 +76,9 @@ export function EncounterModal({
                   ? '사략 면허를 보유한 무장 함대입니다. 고용국의 적국 선박을 노립니다.'
                   : fleet.kind === 'named_pirate'
                     ? '악명 높은 해적 두목의 기함이 항로를 가로막았습니다! 토벌 시 모든 메이저 국가 평판이 크게 오릅니다.'
-                    : '해적선이 포문을 열어 접근해 옵니다! 격퇴 시 주변 메이저 국가 평판이 상승합니다.'}
+                    : fleet.kind === 'rival'
+                      ? '명성 높은 라이벌 제독의 정예 함대입니다. 승리 시 현상금 의뢰 보상과 큰 명성을 얻습니다.'
+                      : '해적선이 포문을 열어 접근해 옵니다! 격퇴 시 주변 메이저 국가 평판이 상승합니다.'}
           </p>
 
           {/* Diplomatic consequence preview */}

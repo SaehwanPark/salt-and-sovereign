@@ -52,6 +52,78 @@ const NAMED_PIRATES: readonly NamedPirateBlueprint[] = [
     crew: 22,
     cargo: { spices: 5, wine: 8 },
   },
+  {
+    name: '여왕의 복수호',
+    captainName: '검은 수염 티치',
+    shipId: 'frigate' as ShipId,
+    ducats: 1950,
+    cannons: 18,
+    crew: 32,
+    cargo: { sugar: 10, gold: 4 },
+  },
+  {
+    name: '말라바르 패왕단',
+    captainName: '칸호지 앙그리아',
+    shipId: 'carrack' as ShipId,
+    ducats: 1880,
+    cannons: 16,
+    crew: 30,
+    cargo: { tea: 8, spices: 8 },
+  },
+];
+
+interface RivalBlueprint {
+  readonly name: string;
+  readonly captainName: string;
+  readonly factionId: FactionId;
+  readonly shipId: ShipId;
+  readonly ducats: number;
+  readonly cannons: number;
+  readonly crew: number;
+  readonly cargo: Readonly<Record<string, number>>;
+}
+
+const NAMED_RIVALS: readonly RivalBlueprint[] = [
+  {
+    name: '산타 마리아 호위대',
+    captainName: '알폰소 알부케르케',
+    factionId: 'portugal' as FactionId,
+    shipId: 'frigate' as ShipId,
+    ducats: 1750,
+    cannons: 18,
+    crew: 30,
+    cargo: { spices: 6, tea: 6 },
+  },
+  {
+    name: '황금 매 함대',
+    captainName: '엘 알콘',
+    factionId: 'spain' as FactionId,
+    shipId: 'galleon' as ShipId,
+    ducats: 2200,
+    cannons: 20,
+    crew: 34,
+    cargo: { gold: 4, sugar: 8 },
+  },
+  {
+    name: '리구리아 백합상단',
+    captainName: '세레나 발렌티',
+    factionId: 'genoa' as FactionId,
+    shipId: 'carrack' as ShipId,
+    ducats: 1620,
+    cannons: 14,
+    crew: 26,
+    cargo: { glass: 8, silk: 6 },
+  },
+  {
+    name: '홍해의 사자 함대',
+    captainName: '카시므 파샤',
+    factionId: 'mamluk' as FactionId,
+    shipId: 'frigate' as ShipId,
+    ducats: 1720,
+    cannons: 16,
+    crew: 28,
+    cargo: { coffee: 8, spices: 6 },
+  },
 ];
 
 const MERCHANT_CAPTAINS = ['마르코', '피에트로', '안토니오', '하산', '디에고', '루카'];
@@ -125,6 +197,36 @@ function spawnSingleFleet(
   const headingRad = Math.atan2(targetNode.y - startNode.y, targetNode.x - startNode.x);
 
   const id = `npc_${idNum}` as NpcFleetId;
+
+  if (kind === 'rival') {
+    const bp = NAMED_RIVALS[idNum % NAMED_RIVALS.length]!;
+    const shipDef = data.shipsById.get(bp.shipId) ?? data.ships[0]!;
+    return {
+      rngState: rng,
+      fleet: {
+        id,
+        kind: 'rival',
+        factionId: bp.factionId,
+        name: bp.name,
+        captainName: bp.captainName,
+        shipId: shipDef.id,
+        currentNodeId: startNode.id,
+        targetNodeId: targetNode.id,
+        progress: 0,
+        x: startNode.x,
+        y: startNode.y,
+        headingRad,
+        hull: shipDef.maxHull,
+        maxHull: shipDef.maxHull,
+        crew: Math.min(shipDef.maxCrew, bp.crew),
+        cannons: bp.cannons,
+        speed: Math.round(shipDef.speed * 0.43),
+        ducats: bp.ducats,
+        cargo: { ...bp.cargo },
+        cooldownUntilDay: 0,
+      },
+    };
+  }
 
   if (kind === 'named_pirate') {
     const bpRoll = randomInt(rng, 0, NAMED_PIRATES.length - 1);
@@ -337,6 +439,7 @@ export function createInitialNpcFleets(
     { kind: 'navy', count: WORLD_CONSTANTS.NPC_TARGET_NAVY },
     { kind: 'pirate', count: WORLD_CONSTANTS.NPC_TARGET_PIRATES },
     { kind: 'named_pirate', count: WORLD_CONSTANTS.NPC_TARGET_NAMED_PIRATES },
+    { kind: 'rival', count: WORLD_CONSTANTS.NPC_TARGET_RIVALS },
   ];
 
   for (const entry of counts) {
@@ -435,6 +538,7 @@ export function respawnNpcFleetsIfNeeded(
   const navies = fleets.filter((f) => f.kind === 'navy').length;
   const pirates = fleets.filter((f) => f.kind === 'pirate').length;
   const named = fleets.filter((f) => f.kind === 'named_pirate').length;
+  const rivals = fleets.filter((f) => f.kind === 'rival').length;
 
   let rng = rngState;
   let nextId = nextNpcFleetId;
@@ -460,6 +564,9 @@ export function respawnNpcFleetsIfNeeded(
   }
   if (named < WORLD_CONSTANTS.NPC_TARGET_NAMED_PIRATES) {
     tryAdd('named_pirate', WORLD_CONSTANTS.NPC_TARGET_NAMED_PIRATES - named);
+  }
+  if (rivals < WORLD_CONSTANTS.NPC_TARGET_RIVALS) {
+    tryAdd('rival', WORLD_CONSTANTS.NPC_TARGET_RIVALS - rivals);
   }
 
   return { npcFleets: next, nextNpcFleetId: nextId, rngState: rng };

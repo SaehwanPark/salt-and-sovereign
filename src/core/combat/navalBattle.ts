@@ -6,6 +6,7 @@ import { getUsedCargo, recordPortLedger } from '../economy/market.ts';
 import { applyCombatDiplomacyRipple } from '../diplomacy/factions.ts';
 import { findNearestPort } from '../world/sailing.ts';
 import { removeNpcFleet, setNpcFleetCooldown } from '../world/npcFleets.ts';
+import { refreshQuests, resolveQuestOnFleetDefeated } from '../world/quests.ts';
 import { randomInt, randomRange } from '../rng.ts';
 import { err, ok, WORLD_CONSTANTS } from '../types.ts';
 import type {
@@ -601,6 +602,8 @@ export function applyBattleResolution(
   let nextFleets = state.npcFleets;
   let nextDiplomacy = state.diplomacy;
   let nextStats = state.stats;
+  let nextQuests = state.quests;
+  let nextQuestId = state.nextQuestId;
   let nextStatus = state.status;
   let nextX = state.ship.x;
   let nextY = state.ship.y;
@@ -648,13 +651,25 @@ export function applyBattleResolution(
       nextDiplomacy = ripple.diplomacy;
       diploNote = ` · ${ripple.summary}`;
     }
+    const questRes = resolveQuestOnFleetDefeated(
+      { ...state, diplomacy: nextDiplomacy },
+      data,
+      battle.fleetId,
+    );
+    nextQuests = questRes.quests;
+    nextDucats += questRes.rewardDucats;
+    if (questRes.completedCount > 0) {
+      nextDiplomacy = { ...nextDiplomacy, playerRelations: questRes.playerRelations };
+    }
+    const qNote = questRes.summary ? ` · ${questRes.summary}` : '';
     nextFleets = removeNpcFleet(nextFleets, battle.fleetId);
     nextStats = {
       ...nextStats,
       battlesWon: nextStats.battlesWon + 1,
       shipsSunk: nextStats.shipsSunk + 1,
+      questsCompleted: nextStats.questsCompleted + questRes.completedCount,
     };
-    logText = `${battle.enemy.name} 격침 승리! +${(battle.phase.loot.ducats + overflow).toLocaleString()} 두카트 전리품 획득${diploNote}`;
+    logText = `${battle.enemy.name} 격침 승리! +${(battle.phase.loot.ducats + overflow + questRes.rewardDucats).toLocaleString()} 두카트 전리품 획득${diploNote}${qNote}`;
     logTone = 'gold';
   } else if (battle.phase.kind === 'victory_captured') {
     const targetFleet = state.npcFleets.find((f) => f.id === battle.fleetId);
@@ -713,14 +728,26 @@ export function applyBattleResolution(
     }
     const overflow = plunderCargo(battle.phase.loot.cargo);
     nextDucats += overflow;
+    const questRes = resolveQuestOnFleetDefeated(
+      { ...state, diplomacy: nextDiplomacy },
+      data,
+      battle.fleetId,
+    );
+    nextQuests = questRes.quests;
+    nextDucats += questRes.rewardDucats;
+    if (questRes.completedCount > 0) {
+      nextDiplomacy = { ...nextDiplomacy, playerRelations: questRes.playerRelations };
+    }
+    const qNote = questRes.summary ? ` · ${questRes.summary}` : '';
     nextFleets = removeNpcFleet(nextFleets, battle.fleetId);
     nextStats = {
       ...nextStats,
       battlesWon: nextStats.battlesWon + 1,
       shipsCaptured: nextStats.shipsCaptured + 1,
+      questsCompleted: nextStats.questsCompleted + questRes.completedCount,
       galleonAcquired: nextStats.galleonAcquired || nextShipId === WORLD_CONSTANTS.GOAL_SHIP_ID,
     };
-    logText = `${battle.enemy.name} 나포 성공! ${prizeNote}${diploNote}`;
+    logText = `${battle.enemy.name} 나포 성공! ${prizeNote}${diploNote}${qNote}`;
     logTone = 'gold';
   } else if (battle.phase.kind === 'fled') {
     nextFleets = setNpcFleetCooldown(
@@ -759,6 +786,13 @@ export function applyBattleResolution(
     logTone = 'warning';
   }
 
+  const refreshed = refreshQuests(
+    { quests: nextQuests, nextQuestId, npcFleets: nextFleets, day: state.day },
+    data,
+  );
+  nextQuests = refreshed.quests;
+  nextQuestId = refreshed.nextQuestId;
+
   return ok({
     ...state,
     rngState: battle.rngState,
@@ -775,6 +809,8 @@ export function applyBattleResolution(
       cargo: nextCargo,
     },
     npcFleets: nextFleets,
+    quests: nextQuests,
+    nextQuestId,
     diplomacy: nextDiplomacy,
     ledger: nextLedger,
     status: nextStatus,

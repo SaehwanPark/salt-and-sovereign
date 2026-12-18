@@ -6,6 +6,26 @@ export type RegionId = string & { readonly __brand: 'RegionId' };
 export type OfficerId = string & { readonly __brand: 'OfficerId' };
 export type NpcFleetId = string & { readonly __brand: 'NpcFleetId' };
 export type FactionId = string & { readonly __brand: 'FactionId' };
+export type HuntQuestId = string & { readonly __brand: 'HuntQuestId' };
+
+export type HuntQuestKind = 'legendary_pirate' | 'rival_fleet';
+export type HuntQuestStatus = 'available' | 'active' | 'completed' | 'expired';
+
+export interface HuntQuest {
+  readonly id: HuntQuestId;
+  readonly kind: HuntQuestKind;
+  readonly title: string;
+  readonly description: string;
+  readonly issuerFactionId: FactionId;
+  readonly targetFleetId: NpcFleetId;
+  readonly targetFleetName: string;
+  readonly targetCaptainName: string;
+  readonly rewardDucats: number;
+  readonly rewardRep: number;
+  readonly createdDay: number;
+  readonly expiresDay: number;
+  readonly status: HuntQuestStatus;
+}
 
 export type FactionRelationStatus = 'war' | 'peace' | 'alliance';
 export type PlayerStanding = 'hostile' | 'neutral' | 'friendly' | 'allied';
@@ -86,7 +106,7 @@ export interface DiplomacyState {
   readonly nextDecisionId: number;
 }
 
-export type NpcFleetKind = 'merchant' | 'navy' | 'privateer' | 'pirate' | 'named_pirate';
+export type NpcFleetKind = 'merchant' | 'navy' | 'privateer' | 'pirate' | 'named_pirate' | 'rival';
 
 export interface NpcFleetState {
   readonly id: NpcFleetId;
@@ -520,6 +540,8 @@ export interface GameState {
   readonly nextRumorId: number;
   readonly npcFleets: readonly NpcFleetState[];
   readonly nextNpcFleetId: number;
+  readonly quests: readonly HuntQuest[];
+  readonly nextQuestId: number;
   readonly diplomacy: DiplomacyState;
   readonly status: VoyageStatus;
   readonly stats: {
@@ -535,6 +557,7 @@ export interface GameState {
     readonly bountyPaid: number;
     readonly portsCaptured: number;
     readonly blockadesBroken: number;
+    readonly questsCompleted: number;
   };
   readonly recentLog: readonly LogMessage[];
   readonly nextLogId: number;
@@ -568,7 +591,10 @@ export const WORLD_CONSTANTS = {
   NPC_TARGET_NAVY: 6,
   NPC_TARGET_PIRATES: 6,
   NPC_TARGET_NAMED_PIRATES: 4,
+  NPC_TARGET_RIVALS: 3,
   NPC_MAX_PRIVATEERS: 5,
+  MAX_ACTIVE_QUESTS: 3,
+  MAX_BOARD_QUESTS: 6,
   NPC_COOLDOWN_DAYS: 6,
   MACRO_AI_INTERVAL_DAYS: 5,
   HOSTILE_REP_THRESHOLD: -40,

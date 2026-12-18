@@ -6,6 +6,7 @@ import {
 } from '../../core/index.ts';
 import type {
   GameState,
+  HuntQuestId,
   OfficerBonuses,
   OfficerId,
   OfficerRole,
@@ -20,6 +21,8 @@ interface TavernTabProps {
   readonly portId: PortId;
   readonly onHireOfficer: (officerId: OfficerId) => void;
   readonly onDismissOfficer: (officerId: OfficerId) => void;
+  readonly onAcceptQuest: (questId: HuntQuestId) => void;
+  readonly onAbandonQuest: (questId: HuntQuestId) => void;
   readonly onHighlightPort: (portId: PortId) => void;
   readonly onSailToPort: (portId: PortId) => void;
 }
@@ -50,10 +53,15 @@ export function TavernTab({
   portId,
   onHireOfficer,
   onDismissOfficer,
+  onAcceptQuest,
+  onAbandonQuest,
   onHighlightPort,
   onSailToPort,
 }: TavernTabProps) {
   const rumors = getTavernRumorsForPort(state, data, portId);
+  const activeQuests = state.quests.filter((q) => q.status === 'active');
+  const availableQuests = state.quests.filter((q) => q.status === 'available');
+  const questBoardFull = activeQuests.length >= WORLD_CONSTANTS.MAX_ACTIVE_QUESTS;
   const availableOfficers = getAvailableOfficersAtPort(state, data, portId);
   const hiredOfficers = state.hiredOfficerIds
     .map((id) => data.officersById.get(id))
@@ -120,6 +128,81 @@ export function TavernTab({
               </div>
             ))}
           </div>
+        </div>
+
+        {/* Dynamic Bounty & Rival Hunt Quest Board */}
+        <div className="parchment-card rounded-lg p-3.5 flex flex-col gap-2">
+          <div className="flex items-center justify-between">
+            <h3 className="font-serif-kr font-bold text-sm text-[#281e12]">
+              토벌 · 라이벌 의뢰 ({activeQuests.length}/{WORLD_CONSTANTS.MAX_ACTIVE_QUESTS})
+            </h3>
+            <span className="text-[10px] text-[#6b5638]">
+              완료 {state.stats.questsCompleted}건
+            </span>
+          </div>
+          {activeQuests.length > 0 && (
+            <div className="flex flex-col gap-1.5">
+              {activeQuests.map((q) => {
+                const issuer = data.factionsById.get(q.issuerFactionId)?.shortName ?? q.issuerFactionId;
+                return (
+                  <div
+                    key={q.id}
+                    className="rounded-lg border border-[#c89f52] bg-[#e9c46a]/18 p-2 text-xs flex items-start justify-between gap-2"
+                  >
+                    <div className="min-w-0">
+                      <div className="font-bold text-[#281e12] flex items-center gap-1.5">
+                        <span className="px-1.5 py-0.5 rounded bg-[#142d44] text-[#ffe295] text-[9px]">추적중</span>
+                        <span className="truncate">{q.title}</span>
+                      </div>
+                      <div className="text-[10px] text-[#5d4b33] mt-0.5">
+                        {issuer} 의뢰 · 보상 +{q.rewardDucats.toLocaleString()}d · 평판 +{q.rewardRep} · 마감 {q.expiresDay}일
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => onAbandonQuest(q.id)}
+                      className="px-2 py-0.5 rounded border border-[#8f2424]/40 text-[#8f2424] hover:bg-[#8f2424]/10 text-[10px] font-bold shrink-0 cursor-pointer"
+                    >
+                      포기
+                    </button>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+          {availableQuests.length === 0 ? (
+            <p className="text-[11px] text-[#5d4b33]">현재 게시된 신규 토벌 의뢰가 없습니다.</p>
+          ) : (
+            <div className="flex flex-col gap-1.5">
+              {availableQuests.slice(0, 4).map((q) => {
+                const issuer = data.factionsById.get(q.issuerFactionId)?.shortName ?? q.issuerFactionId;
+                return (
+                  <div
+                    key={q.id}
+                    className="rounded-lg border border-[#8a6d3b]/30 bg-[#fffaf0]/60 p-2 text-xs flex items-start justify-between gap-2"
+                  >
+                    <div className="min-w-0">
+                      <div className="font-bold text-[#281e12] truncate">
+                        {q.kind === 'legendary_pirate' ? '★ ' : '♛ '}
+                        {q.title}
+                      </div>
+                      <div className="text-[10px] text-[#5d4b33] mt-0.5">
+                        {issuer} 의뢰 · 보상 +{q.rewardDucats.toLocaleString()}d · 평판 +{q.rewardRep}
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      disabled={questBoardFull}
+                      onClick={() => onAcceptQuest(q.id)}
+                      className="brass-btn px-2 py-0.5 rounded text-[10px] font-bold shrink-0 cursor-pointer disabled:opacity-45"
+                    >
+                      수락
+                    </button>
+                  </div>
+                );
+              })}
+            </div>
+          )}
         </div>
       </div>
 
