@@ -4,6 +4,7 @@ import { advanceMarketsOneDay, getUsedCargo, recordPortLedger } from '../economy
 import { advanceWorldEventsOneDay } from '../economy/events.ts';
 import { getEffectiveShipStats } from '../fleet/cabins.ts';
 import { computeOfficerBonuses, rollTavernOffers } from '../fleet/officers.ts';
+import { advanceNpcFleets, respawnNpcFleetsIfNeeded } from './npcFleets.ts';
 import { err, ok, WORLD_CONSTANTS } from '../types.ts';
 import type {
   GameState,
@@ -248,7 +249,10 @@ export function advanceSailingStep(
   }
 
   const evolved = evolveWind(state.wind, state.rngState, dayAdvanced, dtDays);
-  let nextRngState = evolved.rngState;
+  const fleetStep = advanceNpcFleets(state.npcFleets, data, dt, evolved.rngState);
+  let nextNpcFleets = fleetStep.npcFleets;
+  let nextNpcFleetId = state.nextNpcFleetId;
+  let nextRngState = fleetStep.rngState;
   let nextMarkets = state.markets;
   let nextWorldEvents = state.worldEvents;
   let nextRumors = state.rumors;
@@ -295,6 +299,17 @@ export function advanceSailingStep(
         nextRngState = rolled.rngState;
         nextTavernRefreshDay = targetDay;
       }
+      const respawned = respawnNpcFleetsIfNeeded(
+        nextNpcFleets,
+        nextNpcFleetId,
+        data,
+        nextRngState,
+        nextX,
+        nextY,
+      );
+      nextNpcFleets = respawned.npcFleets;
+      nextNpcFleetId = respawned.nextNpcFleetId;
+      nextRngState = respawned.rngState;
       nextMarkets = advanceMarketsOneDay(nextMarkets, targetDay, nextWorldEvents);
     }
   }
@@ -316,6 +331,8 @@ export function advanceSailingStep(
     tavernRefreshDay: nextTavernRefreshDay,
     nextEventId,
     nextRumorId,
+    npcFleets: nextNpcFleets,
+    nextNpcFleetId,
     recentLog: nextRecentLog,
     nextLogId,
     ship: {

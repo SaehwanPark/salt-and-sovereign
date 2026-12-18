@@ -1,6 +1,7 @@
 import { createInitialMarkets } from '../economy/market.ts';
 import { getDefaultCabins } from '../fleet/cabins.ts';
 import { rollTavernOffers } from '../fleet/officers.ts';
+import { createInitialNpcFleets } from '../world/npcFleets.ts';
 import { err, ok, WORLD_CONSTANTS } from '../types.ts';
 import type {
   CabinAllocation,
@@ -10,6 +11,9 @@ import type {
   LedgerEntry,
   LogMessage,
   MarketEntry,
+  NpcFleetId,
+  NpcFleetKind,
+  NpcFleetState,
   OfficerId,
   PortId,
   PriceCause,
@@ -19,6 +23,7 @@ import type {
   StaticGameData,
   TavernRumor,
   VoyageStatus,
+  WaypointId,
   WorldEvent,
   WorldEventKind,
 } from '../types.ts';
@@ -333,6 +338,9 @@ export function validateSaveEnvelope(
     portsVisited,
     rescueCount: isFiniteNum(s.stats.rescueCount) ? s.stats.rescueCount : 0,
     galleonAcquired: typeof s.stats.galleonAcquired === 'boolean' ? s.stats.galleonAcquired : false,
+    battlesWon: isFiniteNum(s.stats.battlesWon) ? Math.floor(s.stats.battlesWon) : 0,
+    shipsCaptured: isFiniteNum(s.stats.shipsCaptured) ? Math.floor(s.stats.shipsCaptured) : 0,
+    shipsSunk: isFiniteNum(s.stats.shipsSunk) ? Math.floor(s.stats.shipsSunk) : 0,
   };
 
   // Log validation
@@ -466,6 +474,75 @@ export function validateSaveEnvelope(
   const nextEventId = !isLegacyV1 && isFiniteNum(s.nextEventId) ? Math.floor(s.nextEventId) : 1;
   const nextRumorId = !isLegacyV1 && isFiniteNum(s.nextRumorId) ? Math.floor(s.nextRumorId) : 1;
 
+  const validWpIds = new Set<string>(data.waypoints.nodes.map((n) => n.id));
+  const validFleetKinds = new Set<string>(['merchant', 'pirate', 'named_pirate']);
+  let npcFleets: NpcFleetState[] = [];
+  let nextNpcFleetId = 1;
+  if (!isLegacyV1 && Array.isArray(s.npcFleets)) {
+    for (const f of s.npcFleets) {
+      if (
+        isRecord(f) &&
+        typeof f.id === 'string' &&
+        typeof f.kind === 'string' &&
+        validFleetKinds.has(f.kind) &&
+        typeof f.name === 'string' &&
+        typeof f.captainName === 'string' &&
+        typeof f.shipId === 'string' &&
+        data.shipsById.has(f.shipId as ShipId) &&
+        typeof f.currentNodeId === 'string' &&
+        validWpIds.has(f.currentNodeId) &&
+        typeof f.targetNodeId === 'string' &&
+        validWpIds.has(f.targetNodeId) &&
+        isFiniteNum(f.progress) &&
+        isFiniteNum(f.x) &&
+        isFiniteNum(f.y) &&
+        isFiniteNum(f.headingRad) &&
+        isFiniteNum(f.hull) &&
+        isFiniteNum(f.maxHull) &&
+        isFiniteNum(f.crew) &&
+        isFiniteNum(f.cannons) &&
+        isFiniteNum(f.speed) &&
+        isFiniteNum(f.ducats) &&
+        isRecord(f.cargo)
+      ) {
+        const fleetCargo: Record<string, number> = {};
+        for (const [gid, qty] of Object.entries(f.cargo)) {
+          if (data.goodsById.has(gid as GoodId) && isFiniteNum(qty) && qty > 0) {
+            fleetCargo[gid] = Math.floor(qty);
+          }
+        }
+        npcFleets.push({
+          id: f.id as NpcFleetId,
+          kind: f.kind as NpcFleetKind,
+          name: f.name,
+          captainName: f.captainName,
+          shipId: f.shipId as ShipId,
+          currentNodeId: f.currentNodeId as WaypointId,
+          targetNodeId: f.targetNodeId as WaypointId,
+          progress: f.progress,
+          x: f.x,
+          y: f.y,
+          headingRad: f.headingRad,
+          hull: f.hull,
+          maxHull: f.maxHull,
+          crew: Math.floor(f.crew),
+          cannons: Math.floor(f.cannons),
+          speed: f.speed,
+          ducats: Math.round(f.ducats),
+          cargo: fleetCargo,
+          cooldownUntilDay: isFiniteNum(f.cooldownUntilDay) ? Math.floor(f.cooldownUntilDay) : 0,
+        });
+      }
+    }
+    nextNpcFleetId = isFiniteNum(s.nextNpcFleetId)
+      ? Math.floor(s.nextNpcFleetId)
+      : npcFleets.length + 1;
+  } else {
+    const spawned = createInitialNpcFleets(data, s.rngState >>> 0, s.ship.x, s.ship.y);
+    npcFleets = [...spawned.npcFleets];
+    nextNpcFleetId = spawned.nextNpcFleetId;
+  }
+
   return ok({
     schemaVersion: WORLD_CONSTANTS.SCHEMA_VERSION,
     appVersion: raw.appVersion,
@@ -504,6 +581,8 @@ export function validateSaveEnvelope(
       tavernRefreshDay,
       nextEventId,
       nextRumorId,
+      npcFleets,
+      nextNpcFleetId,
       status,
       stats,
       recentLog,

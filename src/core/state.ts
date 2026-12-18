@@ -2,6 +2,7 @@ import { createInitialMarkets, recordPortLedger } from './economy/market.ts';
 import { advanceWorldEventsOneDay } from './economy/events.ts';
 import { getDefaultCabins } from './fleet/cabins.ts';
 import { rollTavernOffers } from './fleet/officers.ts';
+import { createInitialNpcFleets } from './world/npcFleets.ts';
 import type { GameState, PortId, ShipId, StaticGameData } from './types.ts';
 
 export interface NewGameOptions {
@@ -41,6 +42,7 @@ export function createInitialGameState(
     },
     data,
   );
+  const fleetSeed = createInitialNpcFleets(data, eventSeed.rngState, startPort.x, startPort.y);
 
   const markets = createInitialMarkets(data);
   const startMarket = markets[startPort.id];
@@ -54,7 +56,7 @@ export function createInitialGameState(
     : `${startPort.name} 항구에서 첫 항해를 준비합니다. 교역소와 주점 소문을 확인하세요.`;
 
   return {
-    rngState: eventSeed.rngState,
+    rngState: fleetSeed.rngState,
     day: 1,
     dayProgress: 0,
     ducats: 1500,
@@ -86,6 +88,8 @@ export function createInitialGameState(
     tavernRefreshDay: 1,
     nextEventId: eventSeed.nextEventId,
     nextRumorId: eventSeed.nextRumorId,
+    npcFleets: fleetSeed.npcFleets,
+    nextNpcFleetId: fleetSeed.nextNpcFleetId,
     status: {
       kind: 'docked',
       portId: startPort.id,
@@ -96,6 +100,9 @@ export function createInitialGameState(
       portsVisited: [startPort.id],
       rescueCount: 0,
       galleonAcquired: false,
+      battlesWon: 0,
+      shipsCaptured: 0,
+      shipsSunk: 0,
     },
     recentLog: [
       {

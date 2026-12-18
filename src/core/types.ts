@@ -4,6 +4,98 @@ export type ShipId = string & { readonly __brand: 'ShipId' };
 export type WaypointId = string & { readonly __brand: 'WaypointId' };
 export type RegionId = string & { readonly __brand: 'RegionId' };
 export type OfficerId = string & { readonly __brand: 'OfficerId' };
+export type NpcFleetId = string & { readonly __brand: 'NpcFleetId' };
+
+export type NpcFleetKind = 'merchant' | 'pirate' | 'named_pirate';
+
+export interface NpcFleetState {
+  readonly id: NpcFleetId;
+  readonly kind: NpcFleetKind;
+  readonly name: string;
+  readonly captainName: string;
+  readonly shipId: ShipId;
+  readonly currentNodeId: WaypointId;
+  readonly targetNodeId: WaypointId;
+  /** Progress along edge [0, 1]. */
+  readonly progress: number;
+  readonly x: number;
+  readonly y: number;
+  readonly headingRad: number;
+  readonly hull: number;
+  readonly maxHull: number;
+  readonly crew: number;
+  readonly cannons: number;
+  readonly speed: number;
+  readonly ducats: number;
+  readonly cargo: Readonly<Record<string, number>>;
+  /** Game day until which this fleet cannot re-trigger an automatic encounter. */
+  readonly cooldownUntilDay: number;
+}
+
+/** 0 = East, 1 = South, 2 = West, 3 = North */
+export type BattleHeading = 0 | 1 | 2 | 3;
+
+export interface BattleShipUnit {
+  readonly name: string;
+  readonly shipId: ShipId;
+  readonly x: number;
+  readonly y: number;
+  readonly heading: BattleHeading;
+  readonly hull: number;
+  readonly maxHull: number;
+  readonly crew: number;
+  readonly maxCrew: number;
+  readonly morale: number;
+  readonly cannons: number;
+  readonly speed: number;
+  readonly bracing: boolean;
+}
+
+export interface BattleLogEntry {
+  readonly id: number;
+  readonly turn: number;
+  readonly text: string;
+  readonly tone: 'info' | 'player' | 'enemy' | 'gold' | 'warning';
+}
+
+export interface BattleLoot {
+  readonly ducats: number;
+  readonly cargo: Readonly<Record<string, number>>;
+  readonly prizeShipValue: number;
+}
+
+export type BattlePhase =
+  | { readonly kind: 'player_turn'; readonly ap: number }
+  | { readonly kind: 'victory_sunk'; readonly loot: BattleLoot }
+  | { readonly kind: 'victory_captured'; readonly loot: BattleLoot; readonly capturedShipId: ShipId }
+  | { readonly kind: 'fled' }
+  | { readonly kind: 'defeated' };
+
+export type CaptureChoice = 'keep_ship' | 'sell_prize';
+
+export interface BattleState {
+  readonly rngState: number;
+  readonly turn: number;
+  readonly gridWidth: number;
+  readonly gridHeight: number;
+  readonly windAngleRad: number;
+  readonly windHeading: BattleHeading;
+  readonly fleetId: NpcFleetId;
+  readonly enemyKind: NpcFleetKind;
+  readonly enemyCaptain: string;
+  readonly player: BattleShipUnit;
+  readonly enemy: BattleShipUnit;
+  readonly playerBonuses: {
+    readonly cannonDamagePct: number;
+    readonly boardingPowerPct: number;
+    readonly fleeBonusPct: number;
+  };
+  readonly enemyCargo: Readonly<Record<string, number>>;
+  readonly enemyDucats: number;
+  readonly phase: BattlePhase;
+  readonly log: readonly BattleLogEntry[];
+  readonly nextLogId: number;
+}
 
 export type SeasonId = 'spring' | 'summer' | 'autumn' | 'winter';
 
@@ -335,6 +427,8 @@ export interface GameState {
   readonly tavernRefreshDay: number;
   readonly nextEventId: number;
   readonly nextRumorId: number;
+  readonly npcFleets: readonly NpcFleetState[];
+  readonly nextNpcFleetId: number;
   readonly status: VoyageStatus;
   readonly stats: {
     readonly distanceSailed: number;
@@ -342,6 +436,9 @@ export interface GameState {
     readonly portsVisited: readonly PortId[];
     readonly rescueCount: number;
     readonly galleonAcquired: boolean;
+    readonly battlesWon: number;
+    readonly shipsCaptured: number;
+    readonly shipsSunk: number;
   };
   readonly recentLog: readonly LogMessage[];
   readonly nextLogId: number;
@@ -368,6 +465,15 @@ export const WORLD_CONSTANTS = {
   MAX_RUMORS: 10,
   MAX_HIRED_OFFICERS: 3,
   TAVERN_REFRESH_DAYS: 15,
+  NPC_VISION_RADIUS: 380,
+  NPC_ENCOUNTER_RADIUS: 34,
+  NPC_TARGET_MERCHANTS: 5,
+  NPC_TARGET_PIRATES: 4,
+  NPC_TARGET_NAMED_PIRATES: 2,
+  NPC_COOLDOWN_DAYS: 4,
+  BATTLE_GRID_W: 9,
+  BATTLE_GRID_H: 7,
+  BATTLE_MAX_AP: 2,
   CABIN_CARGO_PER_SLOT: 10,
   CABIN_GUNS_PER_SLOT: 2,
   CABIN_CREW_PER_SLOT: 4,

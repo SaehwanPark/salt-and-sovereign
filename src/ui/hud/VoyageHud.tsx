@@ -6,6 +6,7 @@ import {
   getEffectiveShipStats,
   getSeasonInfo,
   getUsedCargo,
+  getVisibleNpcFleets,
   getWindCompassLabel,
   isEventActiveOnDay,
 } from '../../core/index.ts';
@@ -399,6 +400,24 @@ export function VoyageHud({
                     </g>
                   );
                 })}
+                {/* Visible NPC fleet contacts */}
+                {getVisibleNpcFleets(state.npcFleets, state.ship.x, state.ship.y).map((f) => (
+                  <circle
+                    key={f.id}
+                    cx={f.x}
+                    cy={f.y}
+                    r={f.kind === 'named_pirate' ? 26 : 19}
+                    fill={
+                      f.kind === 'merchant'
+                        ? '#5ec2b7'
+                        : f.kind === 'named_pirate'
+                          ? '#ffaa33'
+                          : '#e06c64'
+                    }
+                    stroke="#0b1c2c"
+                    strokeWidth="6"
+                  />
+                ))}
                 {/* Player position beacon */}
                 <circle
                   cx={state.ship.x}
