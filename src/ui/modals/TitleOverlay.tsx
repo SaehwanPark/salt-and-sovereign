@@ -15,6 +15,8 @@ const START_CHOICES: readonly PortId[] = [
   'genoa' as PortId,
   'venice' as PortId,
   'alexandria' as PortId,
+  'havana' as PortId,
+  'calicut' as PortId,
 ];
 
 export function TitleOverlay({ data, hasSave, onNewGame, onContinue }: TitleOverlayProps) {
@@ -34,8 +36,8 @@ export function TitleOverlay({ data, hasSave, onNewGame, onContinue }: TitleOver
           소금과 소버린
         </h1>
         <p className="text-xs sm:text-sm text-[#cbdbe5] mt-2.5 leading-relaxed">
-          지중해 10개 항구와 살아있는 세력들 사이를 항해하며
-          <br className="hidden sm:block" /> 교역·해전·외교로 부를 쌓아 기함 <strong className="text-[#ffe295]">갤리온</strong>을 진수하세요.
+          지중해·대서양·카리브해·서아프리카·인도양 22개 항구를 항해하며
+          <br className="hidden sm:block" /> 교역·해전·외교·공성으로 기함 <strong className="text-[#ffe295]">갤리온</strong>과 <strong className="text-[#ffe295]">동인도 무역선</strong>을 진수하세요.
         </p>
 
         {/* Starting port selection */}
@@ -44,7 +46,7 @@ export function TitleOverlay({ data, hasSave, onNewGame, onContinue }: TitleOver
             <AnchorIcon className="w-3.5 h-3.5" />
             출항 항구 선택
           </div>
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+          <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
             {START_CHOICES.map((pid) => {
               const port = data.portsById.get(pid);
               if (!port) return null;
@@ -90,7 +92,7 @@ export function TitleOverlay({ data, hasSave, onNewGame, onContinue }: TitleOver
         </div>
 
         <p className="text-[10px] text-[#8fa9ba] mt-5">
-          v{WORLD_CONSTANTS.APP_VERSION} · 지중해 샌드박스 (항해 · 동적 경제 · 전술 해전 · 인물 · 세력 외교)
+          v{WORLD_CONSTANTS.APP_VERSION} · 5대양 샌드박스 (22항구 · 12교역품 · 7선박 · 10항해사 · 점령/공성 · 토벌 의뢰)
         </p>
       </div>
     </div>

@@ -1,7 +1,7 @@
 # AGENTS.md — 소금과 소버린 (Salt and Sovereign)
 
 브라우저 기반 2D 탑다운 샌드박스 항해 게임 (기획: [docs/project-proposal-20261218.md](docs/project-proposal-20261218.md), 구 가제: *Age of Free Sails*).
-현재 저장소는 **Phase 1 MVP(지중해 코어 루프, v0.3.0)**, **Phase 2(동적 경제·해전·인물·NPC 함대, v0.4.0)**, **Phase 3(살아있는 세계·세력 AI·외교, v0.5.0)** 구현이 완료된 상태다.
+현재 저장소는 **Phase 1 MVP(지중해 코어 루프, v0.3.0)**, **Phase 2(동적 경제·해전·인물·NPC 함대, v0.4.0)**, **Phase 3(살아있는 세계·세력 AI·외교, v0.5.0)**, **Phase 4(5대양 확장·항구 점령/공성/봉쇄 돌파·라이벌/토벌 의뢰·튜토리얼, v0.6.0; 모바일/태블릿 반응형은 보류)** 구현이 완료된 상태다.
 
 ## What (구조와 경계)
 
@@ -13,7 +13,7 @@
 - `src/audio/` — Web Audio API 절차적 환경음·효과음 합성
 - `src/storage/` — `localStorage` 및 JSON Export/Import 어댑터
 - `src/playtest/` — 자율 플레이테스트 세션·MCP JSON-RPC 2.0 핸들러·`?playtest=1` 브라우저 브리지
-- `src/data/` — 정적 JSON 데이터 (해역 `regions.json`, 세력 `factions.json` 8종, 항구 10, 교역품 8, 선박 5, 항해사 8, 해상 경유지 그래프, 해안선 폴리곤)
+- `src/data/` — 정적 JSON 데이터 (해역 `regions.json` 5종, 세력 `factions.json` 8종, 항구 22, 교역품 12, 선박 7, 항해사 10, 해상 경유지 그래프, 해안선 폴리곤)
 - `scripts/` — MCP stdio 서버 실행·번들 스크립트 (`build-mcp.mjs`, `playtest-mcp.mjs`)
 - `tests/` — Vitest 기반 코어 계약 단위 테스트
 - `CHANGELOG.md` — 변경 이력 및 `a.b.c` 버전 북키핑

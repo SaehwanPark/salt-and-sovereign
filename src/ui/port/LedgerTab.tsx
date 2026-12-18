@@ -24,6 +24,7 @@ export function LedgerTab({ state, data, portId, onHighlightPort, onSailToPort }
   const visitedCount = state.stats.portsVisited.length;
   const totalPorts = data.ports.length;
   const galleon = data.shipsById.get(WORLD_CONSTANTS.GOAL_SHIP_ID);
+  const ultimateShip = data.shipsById.get(WORLD_CONSTANTS.ULTIMATE_SHIP_ID);
   const currentShip = data.shipsById.get(state.ship.shipId);
   const shipTradeIn = currentShip ? getShipTradeInValue(currentShip, state.ship.hull) : 0;
   const portMarket = state.markets[portId];
@@ -51,7 +52,7 @@ export function LedgerTab({ state, data, portId, onHighlightPort, onSailToPort }
             {visitedCount} / {totalPorts}곳
           </div>
           <div className="text-[10px] text-[#6b5638] mt-0.5">
-            승리 {state.stats.battlesWon} · 나포 {state.stats.shipsCaptured} · 격침 {state.stats.shipsSunk}
+            승리 {state.stats.battlesWon} · 나포 {state.stats.shipsCaptured} · 격침 {state.stats.shipsSunk} · 의뢰 {state.stats.questsCompleted} · 점령 {state.stats.portsCaptured} · 돌파 {state.stats.blockadesBroken}
           </div>
         </div>
         <div>
@@ -68,10 +69,14 @@ export function LedgerTab({ state, data, portId, onHighlightPort, onSailToPort }
         <div>
           <div className="flex items-center justify-between">
             <span className="text-[#5d4b33] font-semibold">
-              {state.stats.galleonAcquired ? '기함 갤리온 진수 완료!' : '목표: 갤리온 순자산'}
+              {state.stats.galleonAcquired && ultimateShip
+                ? `최종 목표: ${ultimateShip.name}`
+                : '목표: 갤리온 순자산'}
             </span>
             <span className="font-bold text-[#281e12]" title={`보유 두카트 + 화물 + 기함 보상가 = ${netWorth.toLocaleString()} 두카트`}>
-              {galleonProgress}% ({netWorth.toLocaleString()})
+              {state.stats.galleonAcquired && ultimateShip
+                ? `${Math.min(100, Math.round((netWorth / ultimateShip.price) * 100))}% (${netWorth.toLocaleString()})`
+                : `${galleonProgress}% (${netWorth.toLocaleString()})`}
             </span>
           </div>
           <div className="h-2 rounded-full bg-[#3a2a16]/15 mt-2 overflow-hidden border border-[#8a6d3b]/30">
@@ -180,9 +185,9 @@ export function LedgerTab({ state, data, portId, onHighlightPort, onSailToPort }
       {/* Visited ports directory */}
       <div className="parchment-card rounded-lg p-3.5">
         <h3 className="font-serif-kr font-bold text-sm text-[#281e12] mb-2">
-          지중해 항구 도감
+          세계 항구 도감 (5대양 · {totalPorts}개 항구)
         </h3>
-        <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
           {data.ports.map((port) => {
             const visited = state.stats.portsVisited.includes(port.id);
             const origins = data.goods.filter((g) => port.market[g.id]?.isOrigin);
@@ -231,6 +236,11 @@ export function LedgerTab({ state, data, portId, onHighlightPort, onSailToPort }
                     {!port.isOutlawPort && port.isFreePort && (
                       <span className="text-[9px] px-1 rounded bg-[#8a6d3b]/20 text-[#5d4214] font-bold">
                         자유항
+                      </span>
+                    )}
+                    {port.availableShips.includes(WORLD_CONSTANTS.ULTIMATE_SHIP_ID) && (
+                      <span className="text-[9px] px-1 rounded bg-[#6b21a8]/18 text-[#581c87] font-bold">
+                        동인도선
                       </span>
                     )}
                     {port.availableShips.includes(WORLD_CONSTANTS.GOAL_SHIP_ID) && (

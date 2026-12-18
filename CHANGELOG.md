@@ -2,6 +2,35 @@
 
 소금과 소버린(Salt and Sovereign)의 변경 이력이다. 버전 규칙(`a.b.c`)은 [docs/engineering/workflow-and-versioning.md](docs/engineering/workflow-and-versioning.md)를 따른다.
 
+## [0.6.0] — 2026-12-18
+
+### Added
+- **Phase 4: 5대양 확장 및 신규 콘텐츠 (`src/data/`, `src/game/mapTexture.ts`)**:
+  - 월드 맵을 지중해(1920×960)에서 **5대양(2960×1560)**: 지중해·이베리아, 대서양(아조레스·마데이라), 카리브해(아바나·포트로열 무법항·산토도밍고), 서아프리카·희망봉(카보베르데·엘미나·케이프타운 자유항), 인도양·아라비아해(잔지바르·호르무즈·고아·캘리컷 자유항) 총 **22개 항구**(경유지 79노드·114엣지)로 확장. 수에즈 지협을 육지로 막아 희망봉 우회 원양 항로를 구현.
+  - 신규 특산물 4종(`설탕·사금·커피·홍차`, 총 12종), 신규 선박 2종(`프리깃` 티어4 · `동인도 무역선` 티어6, 총 7종), 신규 실존 역사 항해사 2인(`바르톨로메우 디아스`, `헨리 모건`, 총 10인) 추가.
+  - 해도 텍스처에 쌍둥이 나침반 로즈, 적도/북회귀선 점선, 확대/축소 하한(`0.42..2.0`) 적용.
+- **세력 간 항구 점령(지배권 변동) · 공성 지원 · 봉쇄 돌파 (`src/core/diplomacy/`)**:
+  - `diplomacy.portOwners` 동적 지배권 맵 및 `getPortOwnerId` 도입 — 모든 코어/UI/지도/플레이테스트 어댑터가 실시간 지배권 변동(문장 색상, 관세, 사면 조건, 툴팁)을 반영.
+  - 거시 Utility AI에 `capture`(봉쇄 중인 교전국 항구 점령) 액션 추가(자유항·무법항 및 세력 마지막 거점 항구는 보호해 소프트락·세력 멸망 방지).
+  - 플레이어 개입 액션 `runBlockade`(속도·풍향·항해사 보정 기반 봉쇄 돌파/해제 및 보상) 및 `assistPortSiege`(공성 지원으로 즉시 지배권 전환) 추가 및 `DiplomacyTab` UI 연동.
+- **네임드 라이벌 함대 & 전설적 해적 토벌 의뢰 (`src/core/world/quests.ts`, `npcFleets.ts`)**:
+  - `rival` NPC 함대 종 신설(알폰소 알부케르케·엘 알콘·세레나 발렌티·카시므 파샤) 및 카리브해(`검은 수염 티치`)·인도양(`칸호지 앙그리아`) 전설 해적 추가.
+  - 동적 현상금/토벌 의뢰 게시판(`refreshQuests`, `acceptHuntQuest`, `abandonHuntQuest`, `resolveQuestOnFleetDefeated`) 신설: 최대 3건 동시 추적, 격침/나포 시 보상·평판 자동 정산, `TavernTab` 의뢰 게시판 및 지도 추적(`◎`) 라벨·보라색 라이벌 스프라이트/미니맵 마커 연동.
+- **온보딩 입문 가이드 & 목표 확장 (`src/ui/hud/TutorialChecklist.tsx`, `TitleOverlay.tsx`, `LedgerTab.tsx`)**:
+  - 접기·닫기(`localStorage` 영속) 가능한 비간섭 `입문 가이드` 체크리스트 추가(특산물 매입·타 항구 입항·차익 실현·항해사/의뢰·선박 승급, 항구 정박 시 해당 탭 빠른 이동 버튼 제공).
+  - 시작 항구 선택지에 `아바나`·`캘리컷` 추가, 장부 도감을 5대양 22항구 및 `동인도 무역선` 최종 목표로 확장.
+- **세이브 스키마 v4 (`src/core/save/schema.ts`)**:
+  - `SCHEMA_VERSION`을 `4`로 상향하고 v1·v2·v3 세이브의 지중해 좌표를 `+780px` 자동 변환하며 `portOwners`, `quests`, `nextQuestId`, `portsCaptured`, `blockadesBroken`, `questsCompleted`를 무손실 백필.
+
+### Changed
+- **항로 탐색 성능 최적화 (`src/core/geometry.ts`, `src/core/world/navigation.ts`)**:
+  - 폴리곤 AABB 바운딩 박스 `WeakMap` 캐싱 및 `collectConnectorEdges` 최근접 정렬/조기 종료 적용으로 전역 462개 항구 쌍 검증 시간을 **~166s → ~4.8s(약 35배)**로 단축.
+- *(보류)* 제안서 Phase 4 항목 중 모바일/태블릿 반응형 대응은 사용자 요청에 따라 추후 작업으로 보류.
+
+### Verified
+- `npm run typecheck`, `npm run lint` (0 errors, 0 warnings), `npm run test` (**65/65**, 462개 전역 항구 쌍 A* 경로 + 17개 대양 횡단 실항해 + 점령/공성/봉쇄 돌파 + 라이벌/토벌 의뢰 계약 포함), `npm run build`, `npm run mcp:build` 통과.
+- PR #13(`feat/phase4-world-expansion`), PR #14(`feat/phase4-port-capture-and-siege`), PR #15(`feat/phase4-rivals-and-bounty-quests`) 병합 완료.
+
 ## [0.5.1] — 2026-12-18
 
 ### Added
