@@ -189,7 +189,7 @@ export class WorldMapScene extends Phaser.Scene {
 
   public adjustZoom(delta: number): void {
     if (!this.cameras?.main) return;
-    const next = Phaser.Math.Clamp(this.cameras.main.zoom + delta, 0.55, 2.0);
+    const next = Phaser.Math.Clamp(this.cameras.main.zoom + delta, 0.42, 2.0);
     this.lastCameraZoom = next;
     this.cameras.main.setZoom(next);
   }

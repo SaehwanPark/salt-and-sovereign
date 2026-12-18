@@ -347,7 +347,7 @@ describe('Phase 3 Macro Utility AI, privateer conversion, economy & v3 save migr
     const migrated = parseSaveJson(JSON.stringify(rawObj), data);
     expect(migrated.ok).toBe(true);
     if (!migrated.ok) return;
-    expect(migrated.value.schemaVersion).toBe(3);
+    expect(migrated.value.schemaVersion).toBe(WORLD_CONSTANTS.SCHEMA_VERSION);
     expect(Object.keys(migrated.value.state.diplomacy.factions).length).toBeGreaterThanOrEqual(4);
     expect(migrated.value.state.npcFleets[0]?.factionId).toBeTruthy();
   });

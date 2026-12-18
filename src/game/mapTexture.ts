@@ -113,19 +113,42 @@ export function buildMediterraneanMapCanvas(data: StaticGameData): HTMLCanvasEle
     ctx.stroke();
   }
 
-  // Decorative diagonal rhumb lines from compass center
-  const roseX = 1320;
-  const roseY = 745;
+  // Decorative diagonal rhumb lines from twin compass centers (South Atlantic & Indian Ocean)
+  const roseX = 1975;
+  const roseY = 1320;
   ctx.strokeStyle = 'rgba(218, 190, 128, 0.05)';
+  const diagSpan = Math.hypot(worldWidth, worldHeight);
   for (let i = 0; i < 16; i++) {
     const a = (i * Math.PI) / 8;
     ctx.beginPath();
     ctx.moveTo(roseX, roseY);
-    ctx.lineTo(roseX + Math.cos(a) * 1600, roseY + Math.sin(a) * 1600);
+    ctx.lineTo(roseX + Math.cos(a) * diagSpan, roseY + Math.sin(a) * diagSpan);
     ctx.stroke();
   }
 
-  drawCompassRose(ctx, roseX, roseY, 64);
+  // Subtle Equator & Tropic of Cancer cartographic dashed lines
+  ctx.save();
+  ctx.setLineDash([10, 8]);
+  ctx.strokeStyle = 'rgba(233, 196, 106, 0.16)';
+  ctx.lineWidth = 1.2;
+  ctx.beginPath();
+  ctx.moveTo(0, 1140);
+  ctx.lineTo(worldWidth, 1140);
+  ctx.stroke();
+  ctx.strokeStyle = 'rgba(218, 190, 128, 0.1)';
+  ctx.beginPath();
+  ctx.moveTo(0, 740);
+  ctx.lineTo(worldWidth, 740);
+  ctx.stroke();
+  ctx.setLineDash([]);
+  ctx.fillStyle = 'rgba(233, 196, 106, 0.28)';
+  ctx.font = '600 10px Cinzel, serif';
+  ctx.fillText('EQUATOR', 610, 1134);
+  ctx.fillText('TROPIC OF CANCER', 505, 734);
+  ctx.restore();
+
+  drawCompassRose(ctx, roseX, roseY, 68);
+  drawCompassRose(ctx, 515, 515, 48);
 
   // Sea & land labels loaded from data/regions.json so new regions render cleanly without code edits.
   ctx.save();

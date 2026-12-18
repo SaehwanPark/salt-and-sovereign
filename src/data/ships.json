@@ -8,7 +8,7 @@
     "maxCargo": 45,
     "maxHull": 100,
     "speed": 118,
-    "windEfficiency": 1.0,
+    "windEfficiency": 1,
     "minCrew": 6,
     "maxCrew": 18,
     "baseCannons": 4,
@@ -72,6 +72,24 @@
     "description": "대항해 시대의 대표적 원양 무역선입니다. 높은 내구도와 방대한 화물칸을 동시에 제공합니다."
   },
   {
+    "id": "frigate",
+    "name": "프리깃",
+    "englishName": "Frigate",
+    "tier": 4,
+    "price": 15800,
+    "maxCargo": 112,
+    "maxHull": 280,
+    "speed": 148,
+    "windEfficiency": 1.14,
+    "minCrew": 16,
+    "maxCrew": 48,
+    "baseCannons": 20,
+    "cabinSlots": 14,
+    "foodPerDay": 2.2,
+    "repairCostPerHull": 8,
+    "description": "강력한 현측 포격과 대양 항속을 겸비한 쾌속 전투함입니다. 해적 토벌과 봉쇄 돌파에 최적입니다."
+  },
+  {
     "id": "galleon",
     "name": "갤리온",
     "englishName": "Galleon",
@@ -88,5 +106,23 @@
     "foodPerDay": 2.8,
     "repairCostPerHull": 9,
     "description": "지중해를 제패할 거대 기함급 무역선입니다. 막대한 화물을 싣고 바람을 가르며 항해합니다."
+  },
+  {
+    "id": "east_indiaman",
+    "name": "동인도 무역선",
+    "englishName": "East Indiaman",
+    "tier": 6,
+    "price": 42000,
+    "maxCargo": 360,
+    "maxHull": 440,
+    "speed": 136,
+    "windEfficiency": 1.1,
+    "minCrew": 26,
+    "maxCrew": 76,
+    "baseCannons": 26,
+    "cabinSlots": 18,
+    "foodPerDay": 3.4,
+    "repairCostPerHull": 11,
+    "description": "인도양·카리브해 장거리 대항해를 위해 건조된 궁극의 무장 거대 상선입니다. 세계 무역의 정점을 상징합니다."
   }
 ]

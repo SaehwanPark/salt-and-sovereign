@@ -17,12 +17,57 @@ export function isPointInPolygon(x: number, y: number, points: readonly Point2D[
   return inside;
 }
 
+interface PolyBBox {
+  readonly minX: number;
+  readonly minY: number;
+  readonly maxX: number;
+  readonly maxY: number;
+}
+
+const bboxCache = new WeakMap<WorldGeometry, readonly PolyBBox[]>();
+
+function getPolygonBBoxes(geometry: WorldGeometry): readonly PolyBBox[] {
+  const cached = bboxCache.get(geometry);
+  if (cached) return cached;
+  const computed: PolyBBox[] = geometry.landPolygons.map((poly) => {
+    let minX = Infinity;
+    let minY = Infinity;
+    let maxX = -Infinity;
+    let maxY = -Infinity;
+    for (const [px, py] of poly.points) {
+      if (px < minX) minX = px;
+      if (px > maxX) maxX = px;
+      if (py < minY) minY = py;
+      if (py > maxY) maxY = py;
+    }
+    return { minX, minY, maxX, maxY };
+  });
+  bboxCache.set(geometry, computed);
+  return computed;
+}
+
+const PERIMETER_UNIT_OFFSETS: readonly Point2D[] = [
+  [1, 0],
+  [-1, 0],
+  [0, 1],
+  [0, -1],
+  [0.7071, 0.7071],
+  [-0.7071, 0.7071],
+  [0.7071, -0.7071],
+  [-0.7071, -0.7071],
+];
+
 export function isPointOnLand(x: number, y: number, geometry: WorldGeometry): boolean {
   if (x < 0 || y < 0 || x > geometry.worldWidth || y > geometry.worldHeight) {
     return true;
   }
-  for (const poly of geometry.landPolygons) {
-    if (isPointInPolygon(x, y, poly.points)) {
+  const boxes = getPolygonBBoxes(geometry);
+  const polys = geometry.landPolygons;
+  for (let i = 0; i < polys.length; i++) {
+    const b = boxes[i];
+    if (b && (x < b.minX || x > b.maxX || y < b.minY || y > b.maxY)) continue;
+    const poly = polys[i];
+    if (poly && isPointInPolygon(x, y, poly.points)) {
       return true;
     }
   }
@@ -47,19 +92,8 @@ export function isShipBlocked(
     return true;
   }
   // 8-point perimeter ring check to keep hulls clear of sharp coastlines.
-  const diag = radius * 0.7071;
-  const offsets: readonly Point2D[] = [
-    [radius, 0],
-    [-radius, 0],
-    [0, radius],
-    [0, -radius],
-    [diag, diag],
-    [-diag, diag],
-    [diag, -diag],
-    [-diag, -diag],
-  ];
-  for (const [dx, dy] of offsets) {
-    if (isPointOnLand(x + dx, y + dy, geometry)) {
+  for (const [ux, uy] of PERIMETER_UNIT_OFFSETS) {
+    if (isPointOnLand(x + ux * radius, y + uy * radius, geometry)) {
       return true;
     }
   }

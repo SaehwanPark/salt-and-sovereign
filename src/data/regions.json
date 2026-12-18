@@ -6,26 +6,285 @@
     "description": "대서양의 관문 리스본에서 동방 무역의 허브 알렉산드리아까지 이어지는 고전 지중해 교역권입니다.",
     "unlocked": true,
     "bounds": {
-      "xMin": 0,
+      "xMin": 780,
       "yMin": 0,
-      "xMax": 1800,
+      "xMax": 2580,
       "yMax": 960
     },
     "defaultWindAngleRad": -0.45,
     "defaultWindStrength": 0.95,
     "mapLabels": [
-      { "text": "MARE MEDITERRANEUM", "x": 1125, "y": 670, "kind": "sea", "size": 19 },
-      { "text": "ATLANTIC", "x": 78, "y": 700, "kind": "sea", "size": 13 },
-      { "text": "ADRIATIC", "x": 1052, "y": 185, "kind": "sea", "size": 13 },
-      { "text": "AEGEAN", "x": 1352, "y": 465, "kind": "sea", "size": 13 },
-      { "text": "TYRRHENIAN", "x": 862, "y": 345, "kind": "sea", "size": 13 },
-      { "text": "HISPANIA · IBERIA", "x": 278, "y": 316, "kind": "land", "size": 16 },
-      { "text": "GALLIA", "x": 636, "y": 114, "kind": "land", "size": 16 },
-      { "text": "ITALIA", "x": 958, "y": 255, "kind": "land", "size": 16 },
-      { "text": "ILLYRICUM", "x": 1245, "y": 186, "kind": "land", "size": 16 },
-      { "text": "ANATOLIA", "x": 1580, "y": 318, "kind": "land", "size": 16 },
-      { "text": "AFRICA SEPTENTRIONALIS", "x": 575, "y": 742, "kind": "land", "size": 16 },
-      { "text": "AEGYPTUS", "x": 1620, "y": 912, "kind": "land", "size": 16 }
+      {
+        "text": "MARE MEDITERRANEUM",
+        "x": 1905,
+        "y": 670,
+        "kind": "sea",
+        "size": 19
+      },
+      {
+        "text": "ATLANTIC",
+        "x": 858,
+        "y": 700,
+        "kind": "sea",
+        "size": 13
+      },
+      {
+        "text": "ADRIATIC",
+        "x": 1832,
+        "y": 185,
+        "kind": "sea",
+        "size": 13
+      },
+      {
+        "text": "AEGEAN",
+        "x": 2132,
+        "y": 465,
+        "kind": "sea",
+        "size": 13
+      },
+      {
+        "text": "TYRRHENIAN",
+        "x": 1642,
+        "y": 345,
+        "kind": "sea",
+        "size": 13
+      },
+      {
+        "text": "HISPANIA · IBERIA",
+        "x": 1058,
+        "y": 316,
+        "kind": "land",
+        "size": 16
+      },
+      {
+        "text": "GALLIA",
+        "x": 1416,
+        "y": 114,
+        "kind": "land",
+        "size": 16
+      },
+      {
+        "text": "ITALIA",
+        "x": 1738,
+        "y": 255,
+        "kind": "land",
+        "size": 16
+      },
+      {
+        "text": "ILLYRICUM",
+        "x": 2025,
+        "y": 186,
+        "kind": "land",
+        "size": 16
+      },
+      {
+        "text": "ANATOLIA",
+        "x": 2360,
+        "y": 318,
+        "kind": "land",
+        "size": 16
+      },
+      {
+        "text": "AFRICA SEPTENTRIONALIS",
+        "x": 1355,
+        "y": 742,
+        "kind": "land",
+        "size": 16
+      },
+      {
+        "text": "AEGYPTUS",
+        "x": 2400,
+        "y": 912,
+        "kind": "land",
+        "size": 16
+      }
+    ]
+  },
+  {
+    "id": "atlantic",
+    "name": "대서양",
+    "englishName": "Atlantic Ocean",
+    "description": "유럽·아프리카·신대륙을 잇는 거친 대양입니다. 아조레스와 마데이라가 핵심 중간 기항지입니다.",
+    "unlocked": true,
+    "bounds": {
+      "xMin": 280,
+      "yMin": 140,
+      "xMax": 860,
+      "yMax": 920
+    },
+    "defaultWindAngleRad": -2.65,
+    "defaultWindStrength": 1.12,
+    "mapLabels": [
+      {
+        "text": "OCEANUS ATLANTICUS",
+        "x": 465,
+        "y": 315,
+        "kind": "sea",
+        "size": 20
+      },
+      {
+        "text": "AZORES",
+        "x": 414,
+        "y": 382,
+        "kind": "land",
+        "size": 11
+      },
+      {
+        "text": "MADEIRA",
+        "x": 642,
+        "y": 582,
+        "kind": "land",
+        "size": 11
+      }
+    ]
+  },
+  {
+    "id": "caribbean",
+    "name": "카리브해",
+    "englishName": "Caribbean Sea",
+    "description": "사탕수수와 황금, 사략과 해적의 낙원입니다. 무법항 포트로열이 이곳에 자리합니다.",
+    "unlocked": true,
+    "bounds": {
+      "xMin": 0,
+      "yMin": 600,
+      "xMax": 520,
+      "yMax": 1080
+    },
+    "defaultWindAngleRad": 2.95,
+    "defaultWindStrength": 1.05,
+    "mapLabels": [
+      {
+        "text": "MARE CARIBBAEUM",
+        "x": 255,
+        "y": 978,
+        "kind": "sea",
+        "size": 16
+      },
+      {
+        "text": "CUBA",
+        "x": 206,
+        "y": 748,
+        "kind": "land",
+        "size": 11
+      },
+      {
+        "text": "HISPANIOLA",
+        "x": 362,
+        "y": 778,
+        "kind": "land",
+        "size": 10
+      },
+      {
+        "text": "TERRITORIA NOVA",
+        "x": 185,
+        "y": 1295,
+        "kind": "land",
+        "size": 18
+      }
+    ]
+  },
+  {
+    "id": "west_africa",
+    "name": "서아프리카 · 희망봉",
+    "englishName": "West Africa & Cape",
+    "description": "황금 해안 엘미나와 폭풍의 곶 희망봉을 거쳐 인도양으로 나아가는 원양 항로입니다.",
+    "unlocked": true,
+    "bounds": {
+      "xMin": 560,
+      "yMin": 900,
+      "xMax": 1500,
+      "yMax": 1560
+    },
+    "defaultWindAngleRad": 1.25,
+    "defaultWindStrength": 1.18,
+    "mapLabels": [
+      {
+        "text": "SOUTH ATLANTIC",
+        "x": 760,
+        "y": 1320,
+        "kind": "sea",
+        "size": 18
+      },
+      {
+        "text": "GULF OF GUINEA",
+        "x": 1015,
+        "y": 1215,
+        "kind": "sea",
+        "size": 13
+      },
+      {
+        "text": "AFRICA OCCIDENTALIS",
+        "x": 1245,
+        "y": 1045,
+        "kind": "land",
+        "size": 17
+      },
+      {
+        "text": "CAPUT BONAE SPEI",
+        "x": 1315,
+        "y": 1495,
+        "kind": "sea",
+        "size": 13
+      }
+    ]
+  },
+  {
+    "id": "indian_ocean",
+    "name": "인도양 · 아라비아해",
+    "englishName": "Indian Ocean & Arabia",
+    "description": "향신료·차·커피가 넘쳐나는 대양의 끝이자 궁극의 교역지입니다. 동인도 무역선의 본무대입니다.",
+    "unlocked": true,
+    "bounds": {
+      "xMin": 1500,
+      "yMin": 860,
+      "xMax": 2960,
+      "yMax": 1560
+    },
+    "defaultWindAngleRad": -0.9,
+    "defaultWindStrength": 1.15,
+    "mapLabels": [
+      {
+        "text": "OCEANUS INDICUS",
+        "x": 2150,
+        "y": 1350,
+        "kind": "sea",
+        "size": 22
+      },
+      {
+        "text": "ARABIAN SEA",
+        "x": 2165,
+        "y": 1065,
+        "kind": "sea",
+        "size": 15
+      },
+      {
+        "text": "BAY OF BENGAL",
+        "x": 2795,
+        "y": 1245,
+        "kind": "sea",
+        "size": 14
+      },
+      {
+        "text": "ARABIA",
+        "x": 2135,
+        "y": 842,
+        "kind": "land",
+        "size": 14
+      },
+      {
+        "text": "INDIA",
+        "x": 2565,
+        "y": 1085,
+        "kind": "land",
+        "size": 16
+      },
+      {
+        "text": "MADAGASCAR",
+        "x": 1732,
+        "y": 1418,
+        "kind": "land",
+        "size": 11
+      }
     ]
   }
 ]

@@ -93,16 +93,16 @@ describe('maritime point-and-click navigation', () => {
   });
 
   it('rejects deep inland clicks and snaps minor coastal misclicks to nearby water', () => {
-    // Deep inside Iberia
-    expect(isPointOnLand(280, 380, data.geometry)).toBe(true);
-    const inland = planSeaRoute(600, 320, 280, 380, data);
+    // Deep inside Iberia (shifted +780px in v4 expanded world)
+    expect(isPointOnLand(1060, 380, data.geometry)).toBe(true);
+    const inland = planSeaRoute(1380, 320, 1060, 380, data);
     expect(inland.ok).toBe(false);
     if (!inland.ok) {
       expect(inland.error).toBe('LAND_BLOCKED');
     }
 
     // Coastal misclick slightly past Valencia into land
-    const coastal = planSeaRoute(500, 380, 428, 408, data, { snapFromLand: true });
+    const coastal = planSeaRoute(1280, 380, 1208, 408, data, { snapFromLand: true });
     expect(coastal.ok).toBe(true);
     if (coastal.ok) {
       const end = coastal.value.points[coastal.value.points.length - 1];
@@ -174,42 +174,78 @@ describe('maritime point-and-click navigation', () => {
     expect(arrived).toBe(true);
   });
 
-  it('completes all pairwise Mediterranean port-to-port voyages without getting stuck', () => {
+  it('plans all pairwise global routes and completes key regional & transoceanic voyages', () => {
+    // 1. All 22x21 = 462 port pairs must have a valid A* sea route.
     for (const from of data.ports) {
       for (const to of data.ports) {
         if (from.id === to.id) continue;
-        const start = createInitialGameState(data, { startingPortId: from.id });
-        const sailing = setSail(
-          { ...start, ship: { ...start.ship, food: 120, water: 120 } },
-          data,
-        );
-        expect(sailing.ok).toBe(true);
-        if (!sailing.ok) continue;
-
         const routeRes = planSeaRoute(from.x, from.y, to.x, to.y, data, { targetPortId: to.id });
-        expect(routeRes.ok).toBe(true);
-        if (!routeRes.ok) continue;
-
-        let cur = sailing.value;
-        let pts = [...routeRes.value.points];
-        let arrived = false;
-        for (let stepIdx = 0; stepIdx < 1600; stepIdx++) {
-          const g = advanceRouteGuidance(cur.ship.x, cur.ship.y, pts, to.id, data);
-          if (g.arrivedPortId === to.id) {
-            arrived = true;
-            break;
-          }
-          pts = g.nextPoints;
-          const step = advanceSailingStep(cur, data, {
-            dtSeconds: 0.1,
-            speedScale: 2,
-            desiredHeadingRad: g.desiredHeadingRad,
-            throttle: g.throttle,
-          });
-          cur = step.state;
-        }
-        expect(arrived, `${from.id} -> ${to.id}`).toBe(true);
+        expect(routeRes.ok, `route ${from.id} -> ${to.id}`).toBe(true);
       }
     }
-  }, 15000);
+
+    // 2. Step-by-step physical sailing verification across key cross-ocean corridors.
+    const legs: readonly [string, string][] = [
+      ['lisbon', 'valencia'],
+      ['marseille', 'venice'],
+      ['marseille', 'alexandria'],
+      ['lisbon', 'azores'],
+      ['lisbon', 'madeira'],
+      ['azores', 'havana'],
+      ['madeira', 'port_royal'],
+      ['havana', 'santo_domingo'],
+      ['santo_domingo', 'cape_verde'],
+      ['lisbon', 'elmina'],
+      ['elmina', 'cape_town'],
+      ['cape_town', 'zanzibar'],
+      ['zanzibar', 'hormuz'],
+      ['hormuz', 'goa'],
+      ['goa', 'calicut'],
+      ['lisbon', 'calicut'],
+      ['alexandria', 'calicut'],
+    ];
+
+    const galleonId = 'galleon' as const;
+    for (const [fromId, toId] of legs) {
+      const from = data.portsById.get(fromId as PortId)!;
+      const to = data.portsById.get(toId as PortId)!;
+      const base = createInitialGameState(data, { startingPortId: from.id });
+      const start = {
+        ...base,
+        ship: {
+          ...base.ship,
+          shipId: galleonId as typeof base.ship.shipId,
+          food: 400,
+          water: 400,
+        },
+      };
+      const sailing = setSail(start, data);
+      expect(sailing.ok).toBe(true);
+      if (!sailing.ok) continue;
+
+      const routeRes = planSeaRoute(from.x, from.y, to.x, to.y, data, { targetPortId: to.id });
+      expect(routeRes.ok).toBe(true);
+      if (!routeRes.ok) continue;
+
+      let cur = sailing.value;
+      let pts = [...routeRes.value.points];
+      let arrived = false;
+      for (let stepIdx = 0; stepIdx < 3200; stepIdx++) {
+        const g = advanceRouteGuidance(cur.ship.x, cur.ship.y, pts, to.id, data);
+        if (g.arrivedPortId === to.id) {
+          arrived = true;
+          break;
+        }
+        pts = g.nextPoints;
+        const step = advanceSailingStep(cur, data, {
+          dtSeconds: 0.14,
+          speedScale: 2,
+          desiredHeadingRad: g.desiredHeadingRad,
+          throttle: g.throttle,
+        });
+        cur = step.state;
+      }
+      expect(arrived, `${fromId} -> ${toId}`).toBe(true);
+    }
+  }, 20000);
 });

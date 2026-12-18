@@ -14,11 +14,11 @@ import geometryJson from '../src/data/worldGeometry.json';
 describe('static Mediterranean game data', () => {
   it('loads and passes full integrity validation', () => {
     const data = loadStaticGameData();
-    expect(data.regions.length).toBeGreaterThanOrEqual(1);
-    expect(data.ports.length).toBeGreaterThanOrEqual(8);
-    expect(data.ports.length).toBeLessThanOrEqual(12);
-    expect(data.goods.length).toBeGreaterThanOrEqual(6);
-    expect(data.ships.length).toBe(5);
+    expect(data.regions.length).toBeGreaterThanOrEqual(5);
+    expect(data.ports.length).toBeGreaterThanOrEqual(22);
+    expect(data.goods.length).toBeGreaterThanOrEqual(12);
+    expect(data.ships.length).toBe(7);
+    expect(data.officers.length).toBeGreaterThanOrEqual(10);
     expect(data.waypoints.nodes.length).toBeGreaterThan(data.ports.length);
   });
 

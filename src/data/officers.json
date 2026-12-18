@@ -7,7 +7,10 @@
     "origin": "포르투갈 · 실존 인물",
     "isHistorical": true,
     "hireCost": 650,
-    "preferredPortIds": ["lisbon", "seville"],
+    "preferredPortIds": [
+      "lisbon",
+      "seville"
+    ],
     "portraitInitials": "VG",
     "portraitTone": "#284b63",
     "description": "험난한 원양의 바람을 읽는 전설적인 항해가입니다. 항속과 풍향 대응력을 높여 줍니다.",
@@ -24,7 +27,11 @@
     "origin": "잉글랜드 · 실존 인물",
     "isHistorical": true,
     "hireCost": 720,
-    "preferredPortIds": ["lisbon", "valencia", "marseille"],
+    "preferredPortIds": [
+      "lisbon",
+      "valencia",
+      "marseille"
+    ],
     "portraitInitials": "FD",
     "portraitTone": "#6e2c2c",
     "description": "날카로운 포격 전술로 이름을 떨친 선장입니다. 현측 포격 피해와 도주 판단을 강화합니다.",
@@ -41,7 +48,11 @@
     "origin": "모로코 · 실존 인물",
     "isHistorical": true,
     "hireCost": 580,
-    "preferredPortIds": ["tunis", "alexandria", "valencia"],
+    "preferredPortIds": [
+      "tunis",
+      "alexandria",
+      "valencia"
+    ],
     "portraitInitials": "IB",
     "portraitTone": "#3a5a40",
     "description": "세 대륙의 시장을 누빈 대여행가입니다. 흥정과 보급 절감에 탁월합니다.",
@@ -58,7 +69,10 @@
     "origin": "명나라 · 실존 인물",
     "isHistorical": true,
     "hireCost": 820,
-    "preferredPortIds": ["alexandria", "venice"],
+    "preferredPortIds": [
+      "alexandria",
+      "venice"
+    ],
     "portraitInitials": "ZH",
     "portraitTone": "#6d4c1c",
     "description": "거대 보선 함대를 이끈 제독입니다. 대규모 보급 관리와 항해 효율을 극대화합니다.",
@@ -76,7 +90,11 @@
     "origin": "베네치아 · 가상 인물",
     "isHistorical": false,
     "hireCost": 460,
-    "preferredPortIds": ["venice", "genoa", "ragusa"],
+    "preferredPortIds": [
+      "venice",
+      "genoa",
+      "ragusa"
+    ],
     "portraitInitials": "AC",
     "portraitTone": "#4a3b6b",
     "description": "무라노 상단 출신의 재무 서기입니다. 교역품 매입·매각 조건을 세밀하게 개선합니다.",
@@ -93,7 +111,11 @@
     "origin": "제노바 · 가상 인물",
     "isHistorical": false,
     "hireCost": 480,
-    "preferredPortIds": ["genoa", "naples", "ragusa"],
+    "preferredPortIds": [
+      "genoa",
+      "naples",
+      "ragusa"
+    ],
     "portraitInitials": "LF",
     "portraitTone": "#3d405b",
     "description": "제노바 공화국 조선소 출신의 포술장입니다. 대포 장전과 명중 보정에 능숙합니다.",
@@ -110,7 +132,11 @@
     "origin": "튀니스 · 가상 인물",
     "isHistorical": false,
     "hireCost": 510,
-    "preferredPortIds": ["tunis", "naples", "alexandria"],
+    "preferredPortIds": [
+      "tunis",
+      "naples",
+      "alexandria"
+    ],
     "portraitInitials": "TR",
     "portraitTone": "#5c3d2e",
     "description": "북아프리카 연안에서 백병전을 지휘해 온 갑판장입니다. 접현전 전투력과 사기 유지를 담당합니다.",
@@ -127,7 +153,11 @@
     "origin": "카스티야 · 가상 인물",
     "isHistorical": false,
     "hireCost": 540,
-    "preferredPortIds": ["seville", "valencia", "marseille"],
+    "preferredPortIds": [
+      "seville",
+      "valencia",
+      "marseille"
+    ],
     "portraitInitials": "CN",
     "portraitTone": "#7b3f3f",
     "description": "거친 선원들을 단숨에 장악하는 베테랑 갑판장입니다. 나포 전투와 급선회에 강합니다.",
@@ -135,6 +165,51 @@
       "boardingPowerPct": 16,
       "fleeBonusPct": 12,
       "speedPct": 6
+    }
+  },
+  {
+    "id": "bartolomeu_dias",
+    "name": "바르톨로메우 디아스",
+    "englishName": "Bartolomeu Dias",
+    "role": "navigator",
+    "origin": "포르투갈 · 실존 인물",
+    "isHistorical": true,
+    "hireCost": 920,
+    "preferredPortIds": [
+      "lisbon",
+      "cape_verde",
+      "cape_town",
+      "madeira"
+    ],
+    "portraitInitials": "BD",
+    "portraitTone": "#1f4e5f",
+    "description": "폭풍의 곶(희망봉)을 최초로 돌아 인도양의 문을 연 개척자입니다. 원양 항속과 보급 효율을 크게 높입니다.",
+    "bonuses": {
+      "speedPct": 14,
+      "windEffPct": 12,
+      "supplySavePct": 10
+    }
+  },
+  {
+    "id": "henry_morgan",
+    "name": "헨리 모건",
+    "englishName": "Henry Morgan",
+    "role": "gunner",
+    "origin": "웨일스 · 실존 인물",
+    "isHistorical": true,
+    "hireCost": 980,
+    "preferredPortIds": [
+      "port_royal",
+      "havana",
+      "santo_domingo",
+      "seville"
+    ],
+    "portraitInitials": "HM",
+    "portraitTone": "#5a1f28",
+    "description": "카리브해를 호령한 전설적인 사략선장입니다. 포격 화력과 백병전 지휘에 독보적입니다.",
+    "bonuses": {
+      "cannonDamagePct": 22,
+      "boardingPowerPct": 18
     }
   }
 ]

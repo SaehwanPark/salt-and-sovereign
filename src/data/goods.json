@@ -78,5 +78,45 @@
     "unitWeight": 1,
     "icon": "spices",
     "description": "후추·계피·정향 등 황금에 비견되는 동방의 희귀 향신료입니다."
+  },
+  {
+    "id": "sugar",
+    "name": "설탕",
+    "englishName": "Sugar",
+    "category": "specialty",
+    "basePrice": 64,
+    "unitWeight": 1,
+    "icon": "sugar",
+    "description": "마데이라와 카리브해 플랜테이션에서 정제되는 귀한 사탕수수 설탕입니다."
+  },
+  {
+    "id": "gold",
+    "name": "사금",
+    "englishName": "Gold Dust",
+    "category": "luxury",
+    "basePrice": 212,
+    "unitWeight": 1,
+    "icon": "gold",
+    "description": "서아프리카 황금 해안에서 채취한 고순도 사금입니다. 유럽 전역에서 최고가에 거래됩니다."
+  },
+  {
+    "id": "coffee",
+    "name": "커피",
+    "englishName": "Coffee",
+    "category": "specialty",
+    "basePrice": 96,
+    "unitWeight": 1,
+    "icon": "coffee",
+    "description": "아라비아와 동아프리카 고지대에서 들여온 향기로운 원두입니다."
+  },
+  {
+    "id": "tea",
+    "name": "홍차",
+    "englishName": "Tea",
+    "category": "luxury",
+    "basePrice": 148,
+    "unitWeight": 1,
+    "icon": "tea",
+    "description": "인도양 교역망을 타고 모이는 최고급 찻잎으로, 서유럽과 지중해 귀족들이 선망합니다."
   }
 ]
