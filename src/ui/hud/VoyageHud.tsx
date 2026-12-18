@@ -2,6 +2,7 @@ import type { MouseEvent } from 'react';
 import {
   computeOfficerBonuses,
   computeWindEfficiency,
+  getActiveBlockadeForPort,
   getDaysOfSupplies,
   getEffectiveShipStats,
   getSeasonInfo,
@@ -17,7 +18,9 @@ import {
   CoinIcon,
   CompassIcon,
   CrateIcon,
+  CrownIcon,
   DropIcon,
+  FlagIcon,
   HelpIcon,
   SaveIcon,
   ShipIcon,
@@ -35,6 +38,7 @@ interface VoyageHudProps {
   readonly cameraFollowing: boolean;
   readonly onSpeedChange: (scale: SpeedScale) => void;
   readonly onToggleMute: () => void;
+  readonly onOpenDiplomacy: () => void;
   readonly onOpenSaveModal: () => void;
   readonly onOpenHelp: () => void;
   readonly onDockNearest: () => void;
@@ -56,6 +60,7 @@ export function VoyageHud({
   cameraFollowing,
   onSpeedChange,
   onToggleMute,
+  onOpenDiplomacy,
   onOpenSaveModal,
   onOpenHelp,
   onDockNearest,
@@ -174,6 +179,13 @@ export function VoyageHud({
               사기 {Math.round(state.ship.morale)}%
             </span>
           </div>
+
+          {state.diplomacy.falseFlagFactionId && (
+            <span className="px-1.5 py-0.5 rounded bg-[#b45309]/40 border border-[#f6ad55]/60 text-[#ffe6c4] text-[10px] font-bold inline-flex items-center gap-1">
+              <FlagIcon className="w-3 h-3" />
+              위장: {data.factionsById.get(state.diplomacy.falseFlagFactionId)?.shortName}
+            </span>
+          )}
         </div>
 
         {/* Right utility buttons */}
@@ -188,6 +200,15 @@ export function VoyageHud({
               항구창
             </button>
           )}
+          <button
+            type="button"
+            onClick={onOpenDiplomacy}
+            className="navy-btn px-2.5 py-1 rounded text-[11px] font-bold cursor-pointer inline-flex items-center gap-1"
+            title="외교 현황판 · 위장 깃발"
+          >
+            <CrownIcon className="w-3.5 h-3.5 text-[#e9c46a]" />
+            <span className="hidden sm:inline">외교</span>
+          </button>
           <button
             type="button"
             onClick={onOpenSaveModal}
@@ -378,6 +399,7 @@ export function VoyageHud({
                 {data.ports.map((port) => {
                   const isHl =
                     highlightedPortId === port.id || activeRoute?.targetPortId === port.id;
+                  const blockaded = getActiveBlockadeForPort(state.worldEvents, port.id, state.day) !== null;
                   return (
                     <g
                       key={port.id}
@@ -387,13 +409,13 @@ export function VoyageHud({
                         onPlotPort(port.id);
                       }}
                     >
-                      <title>{port.name} — 클릭하여 자동 항해</title>
+                      <title>{port.name}{blockaded ? ' (봉쇄 중)' : ''} — 클릭하여 자동 항해</title>
                       <circle
                         cx={port.x}
                         cy={port.y}
-                        r={isHl ? 46 : 26}
-                        fill={isHl ? '#ffd166' : '#e9c46a'}
-                        fillOpacity={isHl ? 1 : 0.88}
+                        r={isHl ? 46 : blockaded ? 32 : 26}
+                        fill={blockaded ? '#e06c64' : isHl ? '#ffd166' : '#e9c46a'}
+                        fillOpacity={isHl || blockaded ? 1 : 0.88}
                         stroke="#0b1c2c"
                         strokeWidth="10"
                       />
@@ -410,9 +432,13 @@ export function VoyageHud({
                     fill={
                       f.kind === 'merchant'
                         ? '#5ec2b7'
-                        : f.kind === 'named_pirate'
-                          ? '#ffaa33'
-                          : '#e06c64'
+                        : f.kind === 'navy'
+                          ? '#60a5fa'
+                          : f.kind === 'privateer'
+                            ? '#f59e0b'
+                            : f.kind === 'named_pirate'
+                              ? '#ffaa33'
+                              : '#e06c64'
                     }
                     stroke="#0b1c2c"
                     strokeWidth="6"

@@ -5,6 +5,7 @@ import {
   getEffectiveShipStats,
   getMaxBuyQuantity,
   getPortPriceQuote,
+  getPortTariffAdjustment,
   getQuoteContextForState,
   getSeasonInfo,
   getUsedCargo,
@@ -42,6 +43,7 @@ export function TradeTab({ state, data, portId, onBuy, onSell }: TradeTabProps) 
     [data, portId, state],
   );
   const season = getSeasonInfo(state.day);
+  const tariff = getPortTariffAdjustment(state, data, portId);
   const localEvents = state.worldEvents.filter(
     (ev) => ev.portId === portId && isEventActiveOnDay(ev, state.day),
   );
@@ -140,6 +142,9 @@ export function TradeTab({ state, data, portId, onBuy, onSell }: TradeTabProps) 
           </div>
           <span className="text-xs font-bold tabular-nums text-[#281e12]">
             {usedCargo} / {maxCargo} <span className="font-normal text-[#5d4b33]">(여유 {availableCargo})</span>
+          </span>
+          <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-[#dfd0ae]/80 border border-[#8a6d3b]/30 text-[#463621]">
+            {tariff.label}
           </span>
         </div>
 

@@ -1,13 +1,15 @@
 import { useEffect } from 'react';
-import type { CabinAllocation, GameState, GoodId, OfficerId, PortId, ShipId, StaticGameData } from '../../core/index.ts';
-import { AnchorIcon, BookIcon, CoinIcon, GobletIcon, HammerIcon, ShipIcon, WheatIcon } from '../components/Icons.tsx';
+import { getActiveBlockadeForPort } from '../../core/index.ts';
+import type { CabinAllocation, FactionId, GameState, GoodId, OfficerId, PortId, ShipId, StaticGameData } from '../../core/index.ts';
+import { AnchorIcon, BookIcon, CoinIcon, CrownIcon, GobletIcon, HammerIcon, ShipIcon, WheatIcon } from '../components/Icons.tsx';
+import { DiplomacyTab } from './DiplomacyTab.tsx';
 import { LedgerTab } from './LedgerTab.tsx';
 import { ShipyardTab } from './ShipyardTab.tsx';
 import { SuppliesTab } from './SuppliesTab.tsx';
 import { TavernTab } from './TavernTab.tsx';
 import { TradeTab } from './TradeTab.tsx';
 
-export type PortTabId = 'trade' | 'shipyard' | 'supplies' | 'tavern' | 'ledger';
+export type PortTabId = 'trade' | 'shipyard' | 'supplies' | 'tavern' | 'ledger' | 'diplomacy';
 
 interface PortOverlayProps {
   readonly state: GameState;
@@ -25,6 +27,10 @@ interface PortOverlayProps {
   readonly onRest: () => void;
   readonly onHireOfficer: (officerId: OfficerId) => void;
   readonly onDismissOfficer: (officerId: OfficerId) => void;
+  readonly onSetFalseFlag: (factionId: FactionId | null) => void;
+  readonly onSignMarque: (factionId: FactionId) => void;
+  readonly onResignMarque: () => void;
+  readonly onPardon: (factionId: FactionId) => void;
   readonly onHighlightPort: (portId: PortId) => void;
   readonly onSailToPort: (portId: PortId) => void;
   readonly onPeekMap: () => void;
@@ -37,6 +43,7 @@ const TABS: readonly { readonly id: PortTabId; readonly label: string; readonly 
   { id: 'supplies', label: '보급 · 선원', keyHint: '3' },
   { id: 'tavern', label: '주점 · 인물', keyHint: '4' },
   { id: 'ledger', label: '항해 장부', keyHint: '5' },
+  { id: 'diplomacy', label: '총독부 · 외교', keyHint: '6' },
 ];
 
 export function PortOverlay({
@@ -55,12 +62,18 @@ export function PortOverlay({
   onRest,
   onHireOfficer,
   onDismissOfficer,
+  onSetFalseFlag,
+  onSignMarque,
+  onResignMarque,
+  onPardon,
   onHighlightPort,
   onSailToPort,
   onPeekMap,
   onSetSail,
 }: PortOverlayProps) {
   const port = data.portsById.get(portId);
+  const faction = port ? data.factionsById.get(port.factionId) : null;
+  const blockade = port ? getActiveBlockadeForPort(state.worldEvents, port.id, state.day) : null;
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -70,6 +83,7 @@ export function PortOverlay({
       else if (e.key === '3') onTabChange('supplies');
       else if (e.key === '4') onTabChange('tavern');
       else if (e.key === '5') onTabChange('ledger');
+      else if (e.key === '6') onTabChange('diplomacy');
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
@@ -89,23 +103,47 @@ export function PortOverlay({
         return <GobletIcon className="w-3.5 h-3.5" />;
       case 'ledger':
         return <BookIcon className="w-3.5 h-3.5" />;
+      case 'diplomacy':
+        return <CrownIcon className="w-3.5 h-3.5" />;
     }
   };
 
   return (
     <div className="fixed inset-0 z-30 flex items-center justify-center p-3 sm:p-5 pt-16 pb-16 pointer-events-none">
-      <div className="parchment-panel rounded-xl w-full max-w-5xl h-full max-h-[680px] flex flex-col overflow-hidden pointer-events-auto">
+      <div className="parchment-panel rounded-xl w-full max-w-5xl h-full max-h-[730px] flex flex-col overflow-hidden pointer-events-auto">
         {/* Port header */}
-        <div className="px-5 py-3.5 bg-gradient-to-r from-[#142d44] via-[#1a3954] to-[#142d44] text-[#f5ebd4] border-b-2 border-[#c89f52] flex flex-wrap items-center justify-between gap-3">
+        <div className="px-5 py-2.5 bg-gradient-to-r from-[#142d44] via-[#1a3954] to-[#142d44] text-[#f5ebd4] border-b-2 border-[#c89f52] flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-3">
             <div className="w-9 h-9 rounded-full bg-[#c89f52]/20 border border-[#e9c46a]/60 flex items-center justify-center text-[#e9c46a]">
               <AnchorIcon className="w-5 h-5" />
             </div>
             <div>
-              <div className="flex items-baseline gap-2">
+              <div className="flex flex-wrap items-center gap-2">
                 <h2 className="font-serif-kr font-bold text-lg tracking-tight">{port.name}</h2>
                 <span className="font-display text-xs text-[#e9c46a]/85">{port.englishName}</span>
-                <span className="text-[11px] text-[#c7d6e0]">· {port.culture}</span>
+                {faction && (
+                  <span
+                    className="px-1.5 py-0.5 rounded text-[10px] font-bold text-[#fff7e6] border border-[#fff7e6]/25"
+                    style={{ backgroundColor: faction.color }}
+                  >
+                    {faction.crestSymbol} {faction.shortName}
+                  </span>
+                )}
+                {port.isOutlawPort && (
+                  <span className="px-1.5 py-0.5 rounded bg-[#4b3e37] text-[#ffd97d] border border-[#d69e2e]/50 text-[10px] font-bold">
+                    무법항
+                  </span>
+                )}
+                {!port.isOutlawPort && port.isFreePort && (
+                  <span className="px-1.5 py-0.5 rounded bg-[#8a6d3b]/40 text-[#ffe396] text-[10px] font-bold">
+                    자유항
+                  </span>
+                )}
+                {blockade && (
+                  <span className="px-1.5 py-0.5 rounded bg-[#9b2c2c] text-[#ffeaea] text-[10px] font-bold">
+                    봉쇄 중
+                  </span>
+                )}
               </div>
               <p className="text-[11px] text-[#d3e0e8]/85">{port.description}</p>
             </div>
@@ -155,7 +193,7 @@ export function PortOverlay({
         </div>
 
         {/* Tab body */}
-        <div className="flex-1 min-h-0 p-4 overflow-hidden">
+        <div className="flex-1 min-h-0 p-3 overflow-hidden">
           {activeTab === 'trade' && (
             <TradeTab
               state={state}
@@ -202,6 +240,17 @@ export function PortOverlay({
               portId={portId}
               onHighlightPort={onHighlightPort}
               onSailToPort={onSailToPort}
+            />
+          )}
+          {activeTab === 'diplomacy' && (
+            <DiplomacyTab
+              state={state}
+              data={data}
+              dockedPortId={portId}
+              onSetFalseFlag={onSetFalseFlag}
+              onSignMarque={onSignMarque}
+              onResignMarque={onResignMarque}
+              onPardon={onPardon}
             />
           )}
         </div>

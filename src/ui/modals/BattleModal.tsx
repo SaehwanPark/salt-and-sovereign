@@ -116,7 +116,7 @@ export function BattleModal({ battle, data, onAction, onFinish }: BattleModalPro
               {battle.player.name} vs {battle.enemy.name}
             </h2>
             <span className="text-[11px] text-[#c7d6e0]">
-              선장 {battle.enemyCaptain}
+              {data.factionsById.get(battle.enemyFactionId)?.shortName ?? ''} · 선장 {battle.enemyCaptain}
             </span>
           </div>
           <div className="flex items-center gap-3 text-xs">
