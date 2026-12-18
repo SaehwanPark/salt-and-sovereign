@@ -7,12 +7,14 @@ import {
   buySupplies,
   createInitialGameState,
   loadStaticGameData,
+  planSeaRoute,
   repairShip,
   restAtPort,
   sellGood,
   setSail,
+  WORLD_CONSTANTS,
 } from './core/index.ts';
-import type { GameState, GoodId, PortId, ShipId } from './core/index.ts';
+import type { GameState, GoodId, PortId, ShipId, SpeedScale } from './core/index.ts';
 import { soundEngine } from './audio/soundEngine.ts';
 import { WorldMapScene } from './game/WorldMapScene.ts';
 import type { ActiveRouteSnapshot } from './game/WorldMapScene.ts';
@@ -82,7 +84,7 @@ export function App() {
   const [showTitle, setShowTitle] = useState(true);
   const [portModalOpen, setPortModalOpen] = useState(true);
   const [activeTab, setActiveTab] = useState<PortTabId>('trade');
-  const [speedScale, setSpeedScale] = useState<0 | 1 | 2>(1);
+  const [speedScale, setSpeedScale] = useState<SpeedScale>(1);
   const [muted, setMuted] = useState(false);
   const [showSaveModal, setShowSaveModal] = useState(false);
   const [showHelpModal, setShowHelpModal] = useState(false);
@@ -192,11 +194,14 @@ export function App() {
       } else if (e.key === 'Escape') {
         if (showSaveModal) setShowSaveModal(false);
         else if (showHelpModal) setShowHelpModal(false);
+        else if (!showTitle && portModalOpen && gameState.status.kind === 'docked') {
+          setPortModalOpen(false);
+        }
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [showHelpModal, showSaveModal, showToast]);
+  }, [gameState.status.kind, portModalOpen, showHelpModal, showSaveModal, showTitle, showToast]);
 
   const handleNewGame = useCallback(
     (startPortId: PortId, seed?: number) => {
@@ -291,7 +296,7 @@ export function App() {
     commitState(res.value.state);
     const ship = data.shipsById.get(shipId);
     showToast(
-      shipId === ('galleon' as ShipId)
+      shipId === WORLD_CONSTANTS.GOAL_SHIP_ID
         ? `축하합니다! 기함 ${ship?.name ?? shipId}을(를) 진수했습니다!`
         : `${ship?.name ?? shipId}(으)로 기함을 교체했습니다.`,
       'gold',
@@ -384,6 +389,24 @@ export function App() {
       handleHighlightPort(targetPortId);
       return;
     }
+    const targetPort = data.portsById.get(targetPortId);
+    if (!targetPort) {
+      showToast('알 수 없는 목적지 항구입니다.', 'warning');
+      return;
+    }
+    // Validate sea route before departing so failed route planning never undocks the ship.
+    const routeCheck = planSeaRoute(
+      gameState.ship.x,
+      gameState.ship.y,
+      targetPort.x,
+      targetPort.y,
+      data,
+      { targetPortId },
+    );
+    if (!routeCheck.ok) {
+      showToast(`${targetPort.name}(으)로 이어지는 해상 항로를 찾지 못했습니다.`, 'warning');
+      return;
+    }
     const res = setSail(gameState, data);
     if (!res.ok) {
       showToast(ERROR_MESSAGES[res.error] ?? res.error, 'warning');
@@ -401,7 +424,7 @@ export function App() {
     sceneRef.current?.sailTowardPort(targetPortId);
   };
 
-  const handleSpeedChange = (scale: 0 | 1 | 2) => {
+  const handleSpeedChange = (scale: SpeedScale) => {
     setSpeedScale(scale);
     sceneRef.current?.setSpeedScale(scale);
   };

@@ -31,6 +31,8 @@ export function createInitialGameState(
     ? recordPortLedger({}, startPort.id, 1, startMarket)
     : {};
 
+  const startRegion = data.regionsById.get(startPort.regionId);
+
   return {
     rngState: (options.seed ?? 14920803) >>> 0,
     day: 1,
@@ -49,10 +51,10 @@ export function createInitialGameState(
       cargo: {},
     },
     wind: {
-      angleRad: 0.25,
-      strength: 1.0,
-      targetAngleRad: 0.35,
-      targetStrength: 1.05,
+      angleRad: startRegion?.defaultWindAngleRad ?? -0.45,
+      strength: startRegion?.defaultWindStrength ?? 0.95,
+      targetAngleRad: startRegion?.defaultWindAngleRad ?? -0.45,
+      targetStrength: startRegion?.defaultWindStrength ?? 0.95,
     },
     markets,
     ledger: initialLedger,

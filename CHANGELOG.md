@@ -2,6 +2,35 @@
 
 소금과 소버린(Salt and Sovereign)의 변경 이력이다. 버전 규칙(`a.b.c`)은 [docs/engineering/workflow-and-versioning.md](docs/engineering/workflow-and-versioning.md)를 따른다.
 
+## [0.3.0] — 2026-12-18
+
+### Added
+- **지역 확장 사전 기반(`src/data/regions.json`, `src/core/data/validateData.ts`, `docs/engineering/regional-expansion-guide.md`)**:
+  - 해역 정의(`RegionDef`, 해역/지명 라벨, 기본 풍향, 경계) 및 항구 `labelPlacement` 데이터화를 도입해 `mapTexture.ts`와 `WorldMapScene.ts`의 지중해 하드코딩 분기를 제거.
+  - `validateStaticGameData`에 `regionId` 참조 무결성 및 모든 해상 경유지 엣지의 `SHIP_COLLISION_RADIUS` 통과 가능성 검증 추가.
+  - `src/core/save/schema.ts`에 신규 항구·품목 추가 시 기존 `schemaVersion: 1` 세이브를 자동 백필하는 추가형 하위 호환 로직 도입.
+  - `computeUnitPrices`에 선택적 계절·이벤트 승수(`PriceModifiers`) 확장 슬롯 반영 (`P_base × M_stock × M_season × M_event`).
+- **4x 쾌속 항해 배속 및 UI/UX 인지성 강화 (`src/ui/`, `src/core/world/sailing.ts`)**:
+  - 장거리 순항 시 대기 피로를 줄이는 `4x` 속도 버튼 추가, `Esc` 키로 항구창을 닫고 해도 미리보기 지원.
+  - 교역소 행별 장부 최고 수익처 인라인 힌트 및 대량 매입 할증(`+X%`) 경고, 조선소 `풍향 대응`·`보급 계수` 비교 수치 표시, 항구 도감 내 `갤리온 조선소` 배지 및 14일 이상 오래된 장부 기록 경고 추가.
+  - `LedgerTab`의 갤리온 목표 진행률을 현금 기준에서 **순자산(현금+화물+기함 보상가)** 기준으로 통일하고, `SuppliesTab`에서 사기 100% 상태에서도 시세 회복·바람 대기용 하루 휴식을 허용(`restAtPort` 코어 계약과 일치).
+
+### Changed
+- **AI 자율 플레이테스트 3라운드 기반 항해·경제·페이싱 리밸런스**:
+  - **공용 경유지 유도 헬퍼(`advanceRouteGuidance`)**: `WorldMapScene`과 `PlaytestSession`의 중복 항로 추적 로직을 `src/core/world/navigation.ts` 단일 정본으로 통합하고, 선호 여백(`NAV_CLEARANCE_RADIUS = 9px`) 스무딩 및 `LINE_SAMPLE_SPACING = 4`로 정밀도 향상.
+  - **경제·대량 슬리피지 개선(`src/core/economy/market.ts`, `src/data/ports.json`)**: `STOCK_ELASTICITY`를 `0.38 → 0.25`로 완화하고 `findBestLedgerRoutes`가 실제 대량 매매 슬리피지를 반영해 `estimatedTotalProfit`, `profitPer100px`, `staleDays`를 계산하도록 개선(역마진 왕복 오안내 제거). 4개 시작 항구(리스본·제노바·베네치아·알렉산드리아) 모두 인접 첫 특산물 교역이 흑자(+13%~+45%)가 되도록 조정.
+  - **역풍 최소 효율 및 선회 감속(`src/core/world/sailing.ts`)**: 최소 역풍 효율을 `0.38 → 0.56`으로 완화하고 급선회 감속(`turnFactor`) 및 해안 접선 탈출 슬라이드를 추가.
+
+### Fixed
+- **마르세유 → 베네치아/라구사/알렉산드리아 항해 고착(stuck) 결함 수정 (`src/data/waypoints.json`)**: 튀니스 서안 곶(`sea_sardinia_s` → `sea_tunis_n` → `wp_tunis`), 지브롤터 해협, 시칠리아 남단 경유지를 외해로 보정해 90개 전체 항구 쌍 A* 자동 항해 도착률을 `87/90 → 90/90`(충돌 196 → 4건, -98%)으로 개선.
+- **장부 출항 시 경로 검증 순서 수정 (`src/App.tsx`)**: `handleSailToPortFromLedger`가 `setSail` 전에 `planSeaRoute`로 항로를 먼저 검증해 경로 불가 시 정박 상태를 유지하도록 수정.
+- **플레이테스트 매입 수량 오류 메시지 개선 (`src/playtest/session.ts`)**: `quantity <= 0` 명시 입력과 자금/화물 부족으로 인한 매입 가능 수량 0을 구분해 보고.
+
+### Verified
+- `npm run typecheck`, `npm run lint` (0 errors, 0 warnings), `npm run test` (**36/36**, 90/90 항구 쌍 실항해 계약 포함), `npm run mcp:build`, `npm run build` 통과.
+- AI 자율 플레이테스트 3라운드(`player`·`inspector`): 리스본→세비야 첫 항해 `-106 → +232(+16%)`, 제노바→마르세유 `-75 → +161(+13%)`, 갤리온 진수 달성(`Day 153`, 순익 `228/일`, 구조 `0회`, 충돌 `4건`, 10/10 항구).
+- 헤드리스 Chromium `?playtest=1` 실구동 검증: 콘솔·런타임 에러 0건, 4개 항구 탭·순자산 목표·풍향 대응/보급 계수·4x 배속 자동 항해 확인.
+
 ## [0.2.1] — 2026-12-18
 
 ### Added

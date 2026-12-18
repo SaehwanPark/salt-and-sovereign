@@ -1,5 +1,10 @@
-import { findBestLedgerRoutes } from '../../core/index.ts';
-import type { GameState, PortId, StaticGameData } from '../../core/index.ts';
+import {
+  findBestLedgerRoutes,
+  getPortPriceQuote,
+  getShipTradeInValue,
+  WORLD_CONSTANTS,
+} from '../../core/index.ts';
+import type { GameState, GoodId, PortId, StaticGameData } from '../../core/index.ts';
 import { CompassIcon, GoodGlyph, ShipIcon } from '../components/Icons.tsx';
 
 interface LedgerTabProps {
@@ -14,9 +19,21 @@ export function LedgerTab({ state, data, portId, onHighlightPort, onSailToPort }
   const routes = findBestLedgerRoutes(state, data, portId, 8);
   const visitedCount = state.stats.portsVisited.length;
   const totalPorts = data.ports.length;
-  const galleon = data.shipsById.get('galleon' as never);
+  const galleon = data.shipsById.get(WORLD_CONSTANTS.GOAL_SHIP_ID);
+  const currentShip = data.shipsById.get(state.ship.shipId);
+  const shipTradeIn = currentShip ? getShipTradeInValue(currentShip, state.ship.hull) : 0;
+  const portMarket = state.markets[portId];
+  let cargoValue = 0;
+  for (const [gid, lot] of Object.entries(state.ship.cargo)) {
+    if (lot.quantity <= 0) continue;
+    const entry = portMarket?.[gid];
+    cargoValue += entry
+      ? getPortPriceQuote(entry, gid as GoodId).sellPrice * lot.quantity
+      : Math.round(lot.avgBuyPrice * lot.quantity);
+  }
+  const netWorth = state.ducats + cargoValue + shipTradeIn;
   const galleonProgress = galleon
-    ? Math.min(100, Math.round((state.ducats / galleon.price) * 100))
+    ? Math.min(100, Math.round((netWorth / galleon.price) * 100))
     : 0;
 
   return (
@@ -43,9 +60,11 @@ export function LedgerTab({ state, data, portId, onHighlightPort, onSailToPort }
         <div>
           <div className="flex items-center justify-between">
             <span className="text-[#5d4b33] font-semibold">
-              {state.stats.galleonAcquired ? '기함 갤리온 진수 완료!' : '목표: 갤리온 자금'}
+              {state.stats.galleonAcquired ? '기함 갤리온 진수 완료!' : '목표: 갤리온 순자산'}
             </span>
-            <span className="font-bold text-[#281e12]">{galleonProgress}%</span>
+            <span className="font-bold text-[#281e12]" title={`보유 두카트 + 화물 + 기함 보상가 = ${netWorth.toLocaleString()} 두카트`}>
+              {galleonProgress}% ({netWorth.toLocaleString()})
+            </span>
           </div>
           <div className="h-2 rounded-full bg-[#3a2a16]/15 mt-2 overflow-hidden border border-[#8a6d3b]/30">
             <div
@@ -72,8 +91,9 @@ export function LedgerTab({ state, data, portId, onHighlightPort, onSailToPort }
                 <tr>
                   <th className="py-1.5 pr-2">품목</th>
                   <th className="py-1.5 px-2">목적지 항구</th>
-                  <th className="py-1.5 px-2 text-right">매입 → 예상 매각</th>
-                  <th className="py-1.5 px-2 text-right">단위 차익</th>
+                  <th className="py-1.5 px-2 text-right">매입 → 매각</th>
+                  <th className="py-1.5 px-2 text-right">예상 총순익</th>
+                  <th className="py-1.5 px-2 text-right">효율/100px</th>
                   <th className="py-1.5 px-2 text-right">기록일</th>
                   <th className="py-1.5 pl-2 text-right">표시</th>
                 </tr>
@@ -96,10 +116,28 @@ export function LedgerTab({ state, data, portId, onHighlightPort, onSailToPort }
                         {rt.buyHere} → {rt.sellThere}
                       </td>
                       <td className="py-2 px-2 text-right font-bold text-[#1f5c38]">
-                        +{rt.unitProfit}
+                        +{rt.estimatedTotalProfit.toLocaleString()}
+                        <div className="text-[10px] font-normal text-[#5d4b33]">
+                          {rt.estimatedUnits}단위 · +{rt.unitProfit}/개
+                        </div>
                       </td>
-                      <td className="py-2 px-2 text-right text-[#6b5638]">
+                      <td className="py-2 px-2 text-right text-[#1b3a54] font-semibold">
+                        +{rt.profitPer100px}
+                      </td>
+                      <td
+                        className={`py-2 px-2 text-right ${
+                          rt.staleDays >= WORLD_CONSTANTS.LEDGER_STALE_DAYS
+                            ? 'text-[#9b2c2c] font-bold'
+                            : 'text-[#6b5638]'
+                        }`}
+                        title={
+                          rt.staleDays >= WORLD_CONSTANTS.LEDGER_STALE_DAYS
+                            ? `${rt.staleDays}일 전 기록 — 실제 시세가 변했을 수 있습니다`
+                            : undefined
+                        }
+                      >
                         {rt.lastSeenDay}일차
+                        {rt.staleDays >= WORLD_CONSTANTS.LEDGER_STALE_DAYS && ' !'}
                       </td>
                       <td className="py-2 pl-2 text-right">
                         <div className="inline-flex items-center gap-1">
@@ -157,7 +195,14 @@ export function LedgerTab({ state, data, portId, onHighlightPort, onSailToPort }
                     {port.id === portId ? '현재 위치' : visited ? '방문함' : '미방문'}
                   </span>
                 </div>
-                <div className="text-[10px] text-[#5d4b33] mt-0.5">{port.culture}</div>
+                <div className="text-[10px] text-[#5d4b33] mt-0.5 flex items-center justify-between gap-1">
+                  <span>{port.culture}</span>
+                  {port.availableShips.includes(WORLD_CONSTANTS.GOAL_SHIP_ID) && (
+                    <span className="text-[9px] px-1 rounded bg-[#b8860b]/18 text-[#7a5200] font-bold">
+                      갤리온 조선소
+                    </span>
+                  )}
+                </div>
                 {visited && origins.length > 0 && (
                   <div className="flex flex-wrap gap-1 mt-1.5">
                     {origins.map((g) => (

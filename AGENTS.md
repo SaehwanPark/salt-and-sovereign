@@ -1,7 +1,7 @@
 # AGENTS.md — 소금과 소버린 (Salt and Sovereign)
 
 브라우저 기반 2D 탑다운 샌드박스 항해 게임 (기획: [docs/project-proposal-20261218.md](docs/project-proposal-20261218.md), 구 가제: *Age of Free Sails*).
-현재 저장소는 **Phase 1 MVP(지중해 코어 루프, v0.2.1)**가 구현·검증된 상태다.
+현재 저장소는 **Phase 1 MVP(지중해 코어 루프, v0.3.0)**가 자율 플레이테스트 3라운드 검증 및 지역 확장 사전 준비까지 완료된 상태다.
 
 ## What (구조와 경계)
 
@@ -13,7 +13,7 @@
 - `src/audio/` — Web Audio API 절차적 환경음·효과음 합성
 - `src/storage/` — `localStorage` 및 JSON Export/Import 어댑터
 - `src/playtest/` — 자율 플레이테스트 세션·MCP JSON-RPC 2.0 핸들러·`?playtest=1` 브라우저 브리지
-- `src/data/` — 정적 JSON 데이터 (항구 10, 교역품 8, 선박 5, 해상 경유지 그래프, 해안선 폴리곤)
+- `src/data/` — 정적 JSON 데이터 (해역 `regions.json`, 항구 10, 교역품 8, 선박 5, 해상 경유지 그래프, 해안선 폴리곤)
 - `scripts/` — MCP stdio 서버 실행·번들 스크립트 (`build-mcp.mjs`, `playtest-mcp.mjs`)
 - `tests/` — Vitest 기반 코어 계약 단위 테스트
 - `CHANGELOG.md` — 변경 이력 및 `a.b.c` 버전 북키핑
@@ -44,6 +44,7 @@ npm run mcp:playtest # 자율 플레이테스트 MCP stdio 서버 실행 (--mode
 | 코드 스타일, 타입/언어 규칙, 패키지 관리자, 테스트 계약 | [docs/engineering/coding-standards.md](docs/engineering/coding-standards.md) |
 | 수직 슬라이스, WIP PR, 이슈 처리, `CHANGELOG.md` 버전 규칙 | [docs/engineering/workflow-and-versioning.md](docs/engineering/workflow-and-versioning.md) |
 | 엔드유저 UI/UX, 양피지·항해도 테마, 무료 애셋 통일성 | [docs/engineering/ui-and-assets.md](docs/engineering/ui-and-assets.md) |
+| 지역 확장(신규 해역·항구·품목 추가) 데이터/세이브 체크리스트 | [docs/engineering/regional-expansion-guide.md](docs/engineering/regional-expansion-guide.md) |
 
 ## 재사용 에이전트 스킬 (`.agents/skills/`)
 

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  advanceRouteGuidance,
   advanceSailingStep,
   createInitialGameState,
   findPortNearPoint,
@@ -171,5 +172,44 @@ describe('maritime point-and-click navigation', () => {
     }
 
     expect(arrived).toBe(true);
+  });
+
+  it('completes all pairwise Mediterranean port-to-port voyages without getting stuck', () => {
+    for (const from of data.ports) {
+      for (const to of data.ports) {
+        if (from.id === to.id) continue;
+        const start = createInitialGameState(data, { startingPortId: from.id });
+        const sailing = setSail(
+          { ...start, ship: { ...start.ship, food: 120, water: 120 } },
+          data,
+        );
+        expect(sailing.ok).toBe(true);
+        if (!sailing.ok) continue;
+
+        const routeRes = planSeaRoute(from.x, from.y, to.x, to.y, data, { targetPortId: to.id });
+        expect(routeRes.ok).toBe(true);
+        if (!routeRes.ok) continue;
+
+        let cur = sailing.value;
+        let pts = [...routeRes.value.points];
+        let arrived = false;
+        for (let stepIdx = 0; stepIdx < 1600; stepIdx++) {
+          const g = advanceRouteGuidance(cur.ship.x, cur.ship.y, pts, to.id, data);
+          if (g.arrivedPortId === to.id) {
+            arrived = true;
+            break;
+          }
+          pts = g.nextPoints;
+          const step = advanceSailingStep(cur, data, {
+            dtSeconds: 0.1,
+            speedScale: 2,
+            desiredHeadingRad: g.desiredHeadingRad,
+            throttle: g.throttle,
+          });
+          cur = step.state;
+        }
+        expect(arrived, `${from.id} -> ${to.id}`).toBe(true);
+      }
+    }
   });
 });

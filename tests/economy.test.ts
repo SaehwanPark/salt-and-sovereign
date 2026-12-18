@@ -134,5 +134,51 @@ describe('dynamic economy invariants', () => {
     const routes = findBestLedgerRoutes(docked.value, data, 'lisbon' as PortId);
     expect(routes.length).toBeGreaterThan(0);
     expect(routes[0]?.unitProfit).toBeGreaterThan(0);
+    expect(routes[0]?.estimatedTotalProfit).toBeGreaterThan(0);
+  });
+
+  it('supports optional season and event multipliers in computeUnitPrices', () => {
+    const base = computeUnitPrices(100, 50, 50);
+    const boosted = computeUnitPrices(100, 50, 50, { season: 1.2, event: 1.5 });
+    expect(boosted.buyPrice).toBeGreaterThan(base.buyPrice);
+    expect(boosted.sellPrice).toBeGreaterThan(base.sellPrice);
+  });
+
+  it('ensures every selectable starting port profits on an origin specialty to its nearest port', () => {
+    const starts = ['lisbon', 'genoa', 'venice', 'alexandria'] as PortId[];
+    for (const startId of starts) {
+      const startPort = data.portsById.get(startId);
+      expect(startPort).toBeDefined();
+      if (!startPort) continue;
+      const nearest = data.ports
+        .filter((p) => p.id !== startId)
+        .sort(
+          (a, b) =>
+            Math.hypot(a.x - startPort.x, a.y - startPort.y) -
+            Math.hypot(b.x - startPort.x, b.y - startPort.y),
+        )[0];
+      expect(nearest).toBeDefined();
+      if (!nearest) continue;
+
+      const state = createInitialGameState(data, { startingPortId: startId });
+      const origins = data.goods.filter((g) => startPort.market[g.id]?.isOrigin);
+      let anyProfitable = false;
+      for (const good of origins) {
+        const bought = buyGood(state, data, good.id, 10);
+        if (!bought.ok) continue;
+        const atNearest = {
+          ...bought.value.state,
+          ship: { ...bought.value.state.ship, x: nearest.x, y: nearest.y },
+        };
+        const docked = dockAtPort(atNearest, data, nearest.id);
+        if (!docked.ok) continue;
+        const sold = sellGood(docked.value, data, good.id, 10);
+        if (sold.ok && sold.value.profit > 0) {
+          anyProfitable = true;
+          break;
+        }
+      }
+      expect(anyProfitable).toBe(true);
+    }
   });
 });

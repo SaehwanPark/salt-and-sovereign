@@ -161,8 +161,21 @@ export function ShipyardTab({ state, data, portId, onRepair, onBuyShip }: Shipya
                     {!isCurrent && <DeltaTag delta={ship.speed - currentShip.speed} />}
                   </div>
                   <div>
+                    <span className="text-[#6b5638]">풍향 대응 </span>
+                    <strong>{Math.round(ship.windEfficiency * 100)}%</strong>
+                    {!isCurrent && (
+                      <DeltaTag
+                        delta={Math.round((ship.windEfficiency - currentShip.windEfficiency) * 100)}
+                      />
+                    )}
+                  </div>
+                  <div>
                     <span className="text-[#6b5638]">선원 </span>
                     <strong>{ship.minCrew}~{ship.maxCrew}명</strong>
+                  </div>
+                  <div>
+                    <span className="text-[#6b5638]">보급 계수 </span>
+                    <strong>{ship.foodPerDay.toFixed(1)}x</strong>
                   </div>
                 </div>
               </div>

@@ -7,8 +7,11 @@ import type {
   Point2D,
   PortDef,
   PortId,
+  PortLabelPlacement,
   PortMarketConfig,
+  RegionDef,
   RegionId,
+  RegionMapLabel,
   Result,
   ShipDef,
   ShipId,
@@ -19,7 +22,8 @@ import type {
   WaypointNode,
   WorldGeometry,
 } from '../types.ts';
-import { isPointOnLand } from '../geometry.ts';
+import { distance, isPointOnLand, isShipBlocked } from '../geometry.ts';
+import { WORLD_CONSTANTS } from '../types.ts';
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -109,17 +113,93 @@ function parseShip(raw: unknown, index: number): Result<ShipDef, string> {
   });
 }
 
+const VALID_LABEL_PLACEMENTS = new Set<string>(['top', 'bottom', 'left', 'right']);
+
+function parseRegion(raw: unknown, index: number): Result<RegionDef, string> {
+  if (!isRecord(raw)) return err(`regions[${index}] must be an object`);
+  if (!isNonEmptyString(raw.id)) return err(`regions[${index}].id is invalid`);
+  if (!isNonEmptyString(raw.name)) return err(`regions[${index}].name is invalid`);
+  if (!isNonEmptyString(raw.englishName)) return err(`regions[${index}].englishName is invalid`);
+  if (typeof raw.description !== 'string') return err(`regions[${index}].description is invalid`);
+  if (typeof raw.unlocked !== 'boolean') return err(`regions[${index}].unlocked must be boolean`);
+  if (!isRecord(raw.bounds)) return err(`regions[${index}].bounds must be an object`);
+  const { xMin, yMin, xMax, yMax } = raw.bounds;
+  if (
+    typeof xMin !== 'number' ||
+    typeof yMin !== 'number' ||
+    typeof xMax !== 'number' ||
+    typeof yMax !== 'number' ||
+    xMax <= xMin ||
+    yMax <= yMin
+  ) {
+    return err(`regions[${index}].bounds are invalid`);
+  }
+  if (typeof raw.defaultWindAngleRad !== 'number' || !Number.isFinite(raw.defaultWindAngleRad)) {
+    return err(`regions[${index}].defaultWindAngleRad is invalid`);
+  }
+  if (!isPositiveNumber(raw.defaultWindStrength)) {
+    return err(`regions[${index}].defaultWindStrength must be > 0`);
+  }
+  const mapLabels: RegionMapLabel[] = [];
+  if (raw.mapLabels !== undefined) {
+    if (!Array.isArray(raw.mapLabels)) {
+      return err(`regions[${index}].mapLabels must be an array`);
+    }
+    for (let i = 0; i < raw.mapLabels.length; i++) {
+      const lbl = raw.mapLabels[i];
+      if (
+        !isRecord(lbl) ||
+        !isNonEmptyString(lbl.text) ||
+        typeof lbl.x !== 'number' ||
+        typeof lbl.y !== 'number' ||
+        (lbl.kind !== 'land' && lbl.kind !== 'sea')
+      ) {
+        return err(`regions[${index}].mapLabels[${i}] is invalid`);
+      }
+      mapLabels.push({
+        text: lbl.text,
+        x: lbl.x,
+        y: lbl.y,
+        kind: lbl.kind,
+        ...(isPositiveNumber(lbl.size) ? { size: lbl.size } : {}),
+      });
+    }
+  }
+  return ok({
+    id: raw.id as RegionId,
+    name: raw.name,
+    englishName: raw.englishName,
+    description: raw.description,
+    unlocked: raw.unlocked,
+    bounds: { xMin, yMin, xMax, yMax },
+    defaultWindAngleRad: raw.defaultWindAngleRad,
+    defaultWindStrength: raw.defaultWindStrength,
+    mapLabels,
+  });
+}
+
 function parsePort(
   raw: unknown,
   index: number,
   shipIds: ReadonlySet<string>,
   goodIds: ReadonlySet<string>,
+  regionIds: ReadonlySet<string>,
 ): Result<PortDef, string> {
   if (!isRecord(raw)) return err(`ports[${index}] must be an object`);
   if (!isNonEmptyString(raw.id)) return err(`ports[${index}].id is invalid`);
   if (!isNonEmptyString(raw.name)) return err(`ports[${index}].name is invalid`);
   if (!isNonEmptyString(raw.englishName)) return err(`ports[${index}].englishName is invalid`);
   if (!isNonEmptyString(raw.regionId)) return err(`ports[${index}].regionId is invalid`);
+  if (regionIds.size > 0 && !regionIds.has(raw.regionId)) {
+    return err(`ports[${index}].regionId references unknown regionId: ${raw.regionId}`);
+  }
+  let labelPlacement: PortLabelPlacement | undefined;
+  if (raw.labelPlacement !== undefined) {
+    if (typeof raw.labelPlacement !== 'string' || !VALID_LABEL_PLACEMENTS.has(raw.labelPlacement)) {
+      return err(`ports[${index}].labelPlacement is invalid`);
+    }
+    labelPlacement = raw.labelPlacement as PortLabelPlacement;
+  }
   if (!isNonEmptyString(raw.culture)) return err(`ports[${index}].culture is invalid`);
   if (!isNonNegativeNumber(raw.x) || !isNonNegativeNumber(raw.y)) {
     return err(`ports[${index}] coordinates must be non-negative`);
@@ -171,6 +251,7 @@ function parsePort(
     culture: raw.culture,
     x: raw.x,
     y: raw.y,
+    ...(labelPlacement !== undefined ? { labelPlacement } : {}),
     description: raw.description,
     availableShips,
     market,
@@ -281,6 +362,7 @@ function parseWaypoints(
   const adjacency = new Map<string, string[]>();
   for (const id of nodeIds) adjacency.set(id, []);
 
+  const nodesById = new Map(nodes.map((n) => [n.id, n]));
   for (let i = 0; i < raw.edges.length; i++) {
     const e = raw.edges[i];
     if (!isRecord(e) || typeof e.from !== 'string' || typeof e.to !== 'string') {
@@ -288,6 +370,22 @@ function parseWaypoints(
     }
     if (!nodeIds.has(e.from) || !nodeIds.has(e.to)) {
       return err(`waypoints.edges[${i}] references unknown node: ${e.from} -> ${e.to}`);
+    }
+    const a = nodesById.get(e.from as WaypointId);
+    const b = nodesById.get(e.to as WaypointId);
+    if (a && b) {
+      const segLen = distance(a.x, a.y, b.x, b.y);
+      const steps = Math.max(1, Math.ceil(segLen / 4));
+      for (let s = 1; s < steps; s++) {
+        const t = s / steps;
+        const sx = a.x + (b.x - a.x) * t;
+        const sy = a.y + (b.y - a.y) * t;
+        if (isShipBlocked(sx, sy, WORLD_CONSTANTS.SHIP_COLLISION_RADIUS, geometry)) {
+          return err(
+            `Waypoint edge ${e.from} -> ${e.to} crosses blocked land near (${Math.round(sx)}, ${Math.round(sy)})`,
+          );
+        }
+      }
     }
     edges.push({ from: e.from as WaypointId, to: e.to as WaypointId });
     adjacency.get(e.from)?.push(e.to);
@@ -319,12 +417,31 @@ function parseWaypoints(
 }
 
 export function validateStaticGameData(input: {
+  regions?: unknown;
   goods: unknown;
   ships: unknown;
   ports: unknown;
   waypoints: unknown;
   geometry: unknown;
 }): Result<StaticGameData, string> {
+  const regions: RegionDef[] = [];
+  const regionsById = new Map<RegionId, RegionDef>();
+  const regionIdStrings = new Set<string>();
+  if (input.regions !== undefined) {
+    if (!Array.isArray(input.regions) || input.regions.length === 0) {
+      return err('regions must be a non-empty array when provided');
+    }
+    for (let i = 0; i < input.regions.length; i++) {
+      const parsed = parseRegion(input.regions[i], i);
+      if (!parsed.ok) return parsed;
+      if (regionsById.has(parsed.value.id)) {
+        return err(`Duplicate regionId: ${parsed.value.id}`);
+      }
+      regions.push(parsed.value);
+      regionsById.set(parsed.value.id, parsed.value);
+      regionIdStrings.add(parsed.value.id);
+    }
+  }
   if (!Array.isArray(input.goods) || input.goods.length === 0) {
     return err('goods must be a non-empty array');
   }
@@ -370,7 +487,7 @@ export function validateStaticGameData(input: {
   const portsById = new Map<PortId, PortDef>();
   const portIdStrings = new Set<string>();
   for (let i = 0; i < input.ports.length; i++) {
-    const parsed = parsePort(input.ports[i], i, shipIdStrings, goodIdStrings);
+    const parsed = parsePort(input.ports[i], i, shipIdStrings, goodIdStrings, regionIdStrings);
     if (!parsed.ok) return parsed;
     if (portsById.has(parsed.value.id)) {
       return err(`Duplicate portId: ${parsed.value.id}`);
@@ -387,6 +504,8 @@ export function validateStaticGameData(input: {
   if (!wpResult.ok) return wpResult;
 
   return ok({
+    regions,
+    regionsById,
     goods,
     goodsById,
     ships,

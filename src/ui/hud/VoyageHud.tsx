@@ -5,7 +5,7 @@ import {
   getUsedCargo,
   getWindCompassLabel,
 } from '../../core/index.ts';
-import type { GameState, PortId, StaticGameData } from '../../core/index.ts';
+import type { GameState, PortId, SpeedScale, StaticGameData } from '../../core/index.ts';
 import type { ActiveRouteSnapshot } from '../../game/WorldMapScene.ts';
 import {
   AnchorIcon,
@@ -23,12 +23,12 @@ import {
 interface VoyageHudProps {
   readonly state: GameState;
   readonly data: StaticGameData;
-  readonly speedScale: 0 | 1 | 2;
+  readonly speedScale: SpeedScale;
   readonly muted: boolean;
   readonly highlightedPortId: PortId | null;
   readonly activeRoute: ActiveRouteSnapshot | null;
   readonly cameraFollowing: boolean;
-  readonly onSpeedChange: (scale: 0 | 1 | 2) => void;
+  readonly onSpeedChange: (scale: SpeedScale) => void;
   readonly onToggleMute: () => void;
   readonly onOpenSaveModal: () => void;
   readonly onOpenHelp: () => void;
@@ -262,7 +262,7 @@ export function VoyageHud({
               돛 효율 {windEff}%
             </div>
             <div className="flex items-center gap-1 mt-1.5">
-              {([0, 1, 2] as const).map((s) => (
+              {([0, 1, 2, 4] as const).map((s) => (
                 <button
                   key={s}
                   type="button"

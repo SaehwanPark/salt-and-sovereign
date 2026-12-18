@@ -1,17 +1,17 @@
 import Phaser from 'phaser';
 import {
+  advanceRouteGuidance,
   advanceSailingStep,
   computeRouteDistance,
   distance,
   dockAtPort,
   findNearestNavigablePoint,
   findPortNearPoint,
-  hasClearSeaLine,
   isShipBlocked,
   planSeaRoute,
   WORLD_CONSTANTS,
 } from '../core/index.ts';
-import type { GameState, PortDef, PortId, RoutePoint, ShipId, StaticGameData } from '../core/index.ts';
+import type { GameState, PortDef, PortId, RoutePoint, ShipId, SpeedScale, StaticGameData } from '../core/index.ts';
 import { soundEngine } from '../audio/soundEngine.ts';
 import { buildMediterraneanMapCanvas, buildShipSpriteCanvas } from './mapTexture.ts';
 
@@ -78,7 +78,7 @@ export class WorldMapScene extends Phaser.Scene {
   private readonly dataRef: StaticGameData;
   private readonly callbacks: SceneCallbacks;
   private currentState: GameState;
-  private speedScale: 0 | 1 | 2 = 1;
+  private speedScale: SpeedScale = 1;
   private highlightedPortId: PortId | null = null;
   private titleMode = true;
   private cameraFollowing = true;
@@ -145,7 +145,7 @@ export class WorldMapScene extends Phaser.Scene {
     }
   }
 
-  public setSpeedScale(scale: 0 | 1 | 2): void {
+  public setSpeedScale(scale: SpeedScale): void {
     this.speedScale = scale;
   }
 
@@ -377,10 +377,11 @@ export class WorldMapScene extends Phaser.Scene {
 
     // Render vintage port labels (clicks handled via unified drag-safe pointerup).
     for (const port of this.dataRef.ports) {
-      const offsetY =
-        port.id === 'alexandria' || port.id === 'tunis' || port.id === 'seville' ? 22 : -22;
+      const placement = port.labelPlacement ?? 'top';
+      const offsetX = placement === 'left' ? -24 : placement === 'right' ? 24 : 0;
+      const offsetY = placement === 'bottom' ? 22 : placement === 'top' ? -22 : 0;
       const label = this.add
-        .text(port.x, port.y + offsetY, port.name, {
+        .text(port.x + offsetX, port.y + offsetY, port.name, {
           fontFamily: '"Noto Serif KR", "Noto Sans KR", serif',
           fontSize: '13px',
           fontStyle: 'bold',
@@ -619,57 +620,32 @@ export class WorldMapScene extends Phaser.Scene {
         this.enableCameraFollow();
         this.clearRouteInternal();
       } else if (this.activeRoute && this.activeRoute.points.length > 0) {
-        // Advance through intermediate waypoints smoothly.
-        while (this.activeRoute && this.activeRoute.points.length > 1) {
-          const wp = this.activeRoute.points[0];
-          const nextWp = this.activeRoute.points[1];
-          if (!wp) break;
-          const dWp = distance(this.currentState.ship.x, this.currentState.ship.y, wp.x, wp.y);
-          const canCutCorner =
-            nextWp !== undefined &&
-            dWp < 32 &&
-            hasClearSeaLine(
-              this.currentState.ship.x,
-              this.currentState.ship.y,
-              nextWp.x,
-              nextWp.y,
-              this.dataRef.geometry,
-              WORLD_CONSTANTS.SHIP_COLLISION_RADIUS,
-            );
-          if (dWp < INTERMEDIATE_WP_RADIUS || canCutCorner) {
-            this.activeRoute.points.shift();
-          } else {
-            break;
+        const guidance = advanceRouteGuidance(
+          this.currentState.ship.x,
+          this.currentState.ship.y,
+          this.activeRoute.points,
+          this.activeRoute.targetPortId,
+          this.dataRef,
+          {
+            intermediateRadius: INTERMEDIATE_WP_RADIUS,
+            dockApproachSlowdown: true,
+          },
+        );
+        if (guidance.arrivedPortId) {
+          const dockId = guidance.arrivedPortId;
+          this.clearRouteInternal();
+          const res = dockAtPort(this.currentState, this.dataRef, dockId);
+          if (res.ok) {
+            this.currentState = res.value;
+            soundEngine.play('bell');
+            this.callbacks.onDock(res.value, dockId);
           }
-        }
-
-        const currentTarget = this.activeRoute?.points[0];
-        if (this.activeRoute && currentTarget) {
-          const d = distance(
-            this.currentState.ship.x,
-            this.currentState.ship.y,
-            currentTarget.x,
-            currentTarget.y,
-          );
-          const isFinal = this.activeRoute.points.length === 1;
-          if (isFinal && this.activeRoute.targetPortId && d <= WORLD_CONSTANTS.DOCK_RADIUS - 6) {
-            const dockId = this.activeRoute.targetPortId;
-            this.clearRouteInternal();
-            const res = dockAtPort(this.currentState, this.dataRef, dockId);
-            if (res.ok) {
-              this.currentState = res.value;
-              soundEngine.play('bell');
-              this.callbacks.onDock(res.value, dockId);
-            }
-          } else if (isFinal && !this.activeRoute.targetPortId && d < 10) {
-            this.clearRouteInternal();
-          } else {
-            desiredHeadingRad = Math.atan2(
-              currentTarget.y - this.currentState.ship.y,
-              currentTarget.x - this.currentState.ship.x,
-            );
-            throttle = isFinal && d < 32 ? 0.55 : 1;
-          }
+        } else if (guidance.reachedOpenPoint) {
+          this.clearRouteInternal();
+        } else {
+          this.activeRoute.points = guidance.nextPoints;
+          desiredHeadingRad = guidance.desiredHeadingRad;
+          throttle = guidance.throttle;
         }
       }
 
@@ -965,9 +941,10 @@ export class WorldMapScene extends Phaser.Scene {
     );
     const actionText = isCanDock ? '클릭: 즉시 입항' : `클릭: 자동 항해 · 입항 (${distNm}해리)`;
     this.hoverTooltip.setText(`${p.name} — ${actionText}`);
-    const tipY = p.id === 'venice' ? p.y + 44 : p.y - 34;
+    const tipBelow = p.y < 140;
+    const tipY = tipBelow ? p.y + 44 : p.y - 34;
     this.hoverTooltip.setPosition(p.x, tipY);
-    this.hoverTooltip.setOrigin(0.5, p.id === 'venice' ? 0 : 1);
+    this.hoverTooltip.setOrigin(0.5, tipBelow ? 0 : 1);
     this.hoverTooltip.setVisible(true);
   }
 }

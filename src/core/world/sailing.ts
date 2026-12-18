@@ -11,9 +11,11 @@ import type {
   WindState,
 } from '../types.ts';
 
+export type SpeedScale = 0 | 1 | 2 | 4;
+
 export interface SailingInput {
   readonly dtSeconds: number;
-  readonly speedScale: 0 | 1 | 2;
+  readonly speedScale: SpeedScale;
   /** Desired heading in radians, or null to coast/stop. */
   readonly desiredHeadingRad: number | null;
   /** Throttle in [0, 1]. */
@@ -40,9 +42,9 @@ export function computeWindEfficiency(
   const diff = Math.abs(normalizeAngle(headingRad - wind.angleRad));
   // cos(0)=1 (tailwind), cos(PI/2)=0 (beam reach), cos(PI)=-1 (headwind)
   const alignment = Math.cos(diff);
-  const raw = 0.72 + alignment * 0.38 * wind.strength;
+  const raw = 0.8 + alignment * 0.34 * wind.strength;
   const scaled = 1 + (raw - 1) * shipWindEfficiency;
-  return clamp(scaled, 0.38, 1.55);
+  return clamp(scaled, 0.56, 1.55);
 }
 
 export function getSupplyConsumptionPerDay(state: GameState, data: StaticGameData): {
@@ -157,8 +159,14 @@ export function advanceSailingStep(
   const throttle = clamp(input.throttle, 0, 1);
 
   let nextHeading = state.ship.headingRad;
+  let turnFactor = 1;
   if (input.desiredHeadingRad !== null && throttle > 0) {
     const turnRate = 3.2 * clamp(120 / shipDef.speed, 0.75, 1.25);
+    const headingDelta = Math.abs(normalizeAngle(input.desiredHeadingRad - state.ship.headingRad));
+    // Ease forward speed during sharp turns so ships pivot cleanly out of harbors and around capes.
+    if (headingDelta > 0.65) {
+      turnFactor = clamp(1 - (headingDelta - 0.65) * 0.32, 0.38, 1);
+    }
     nextHeading = lerpAngle(state.ship.headingRad, input.desiredHeadingRad, clamp(turnRate * dt, 0, 1));
   }
 
@@ -169,7 +177,7 @@ export function advanceSailingStep(
     state.ship.crew >= shipDef.minCrew ? 1 : clamp(state.ship.crew / Math.max(1, shipDef.minCrew), 0.55, 1);
   const hullFactor = state.ship.hull > 20 ? 1 : 0.78;
 
-  const moveSpeed = shipDef.speed * windSpeedFactor * loadFactor * crewFactor * hullFactor * throttle;
+  const moveSpeed = shipDef.speed * windSpeedFactor * loadFactor * crewFactor * hullFactor * throttle * turnFactor;
   const dx = Math.cos(nextHeading) * moveSpeed * dt;
   const dy = Math.sin(nextHeading) * moveSpeed * dt;
 
@@ -187,11 +195,23 @@ export function advanceSailingStep(
       nextY = candidateY;
     } else {
       collidedLand = true;
-      // Slide along X or Y independently so coastal navigation feels smooth.
+      // Slide along X/Y independently, then try tangential escape vectors so ships never wedge on headlands.
       if (!isShipBlocked(candidateX, state.ship.y, radius, data.geometry)) {
         nextX = candidateX;
       } else if (!isShipBlocked(state.ship.x, candidateY, radius, data.geometry)) {
         nextY = candidateY;
+      } else {
+        const stepLen = Math.hypot(dx, dy);
+        const offsets = [0.75, -0.75, 1.3, -1.3, 1.7, -1.7];
+        for (const offset of offsets) {
+          const tx = state.ship.x + Math.cos(nextHeading + offset) * stepLen;
+          const ty = state.ship.y + Math.sin(nextHeading + offset) * stepLen;
+          if (!isShipBlocked(tx, ty, radius, data.geometry)) {
+            nextX = tx;
+            nextY = ty;
+            break;
+          }
+        }
       }
     }
   }

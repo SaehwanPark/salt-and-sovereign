@@ -1,0 +1,31 @@
+[
+  {
+    "id": "mediterranean",
+    "name": "지중해 · 이베리아",
+    "englishName": "Mediterranean & Iberia",
+    "description": "대서양의 관문 리스본에서 동방 무역의 허브 알렉산드리아까지 이어지는 고전 지중해 교역권입니다.",
+    "unlocked": true,
+    "bounds": {
+      "xMin": 0,
+      "yMin": 0,
+      "xMax": 1800,
+      "yMax": 960
+    },
+    "defaultWindAngleRad": -0.45,
+    "defaultWindStrength": 0.95,
+    "mapLabels": [
+      { "text": "MARE MEDITERRANEUM", "x": 1125, "y": 670, "kind": "sea", "size": 19 },
+      { "text": "ATLANTIC", "x": 78, "y": 700, "kind": "sea", "size": 13 },
+      { "text": "ADRIATIC", "x": 1052, "y": 185, "kind": "sea", "size": 13 },
+      { "text": "AEGEAN", "x": 1352, "y": 465, "kind": "sea", "size": 13 },
+      { "text": "TYRRHENIAN", "x": 862, "y": 345, "kind": "sea", "size": 13 },
+      { "text": "HISPANIA · IBERIA", "x": 278, "y": 316, "kind": "land", "size": 16 },
+      { "text": "GALLIA", "x": 636, "y": 114, "kind": "land", "size": 16 },
+      { "text": "ITALIA", "x": 958, "y": 255, "kind": "land", "size": 16 },
+      { "text": "ILLYRICUM", "x": 1245, "y": 186, "kind": "land", "size": 16 },
+      { "text": "ANATOLIA", "x": 1580, "y": 318, "kind": "land", "size": 16 },
+      { "text": "AFRICA SEPTENTRIONALIS", "x": 575, "y": 742, "kind": "land", "size": 16 },
+      { "text": "AEGYPTUS", "x": 1620, "y": 912, "kind": "land", "size": 16 }
+    ]
+  }
+]
