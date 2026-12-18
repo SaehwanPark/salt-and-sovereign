@@ -3,6 +3,7 @@ import Phaser from 'phaser';
 import {
   adjustCrew,
   applyBattleResolution,
+  assistPortSiege,
   buyGood,
   buyShip,
   buySupplies,
@@ -18,6 +19,7 @@ import {
   repairShip,
   resignLetterOfMarque,
   restAtPort,
+  runBlockade,
   sellGood,
   setFalseFlag,
   setNpcFleetCooldown,
@@ -93,6 +95,10 @@ const ERROR_MESSAGES: Readonly<Record<string, string>> = {
   ALREADY_AT_PEACE: '이미 적대 상태가 아니며 현상금도 없습니다.',
   NO_MARQUE: '보유 중인 사략 면허가 없습니다.',
   SAME_FLAG: '이미 동일한 깃발을 게양 중입니다.',
+  NO_ACTIVE_BLOCKADE: '현재 이 항구에는 활성 봉쇄가 없습니다.',
+  NOT_NEAR_PORT: '항구에 정박하거나 충분히 근접해야 합니다.',
+  CANNOT_CAPTURE_PORT: '자유항·무법항 및 비교전 항구는 점령할 수 없습니다.',
+  LAST_PORT_PROTECTED: '세력의 마지막 남은 거점 항구는 보호됩니다.',
 };
 
 export function App() {
@@ -566,6 +572,35 @@ export function App() {
     showToast(`${name} 사면·뇌물 완료! 관계가 중립으로 초기화되었습니다.`, 'gold');
   };
 
+  const handleRunBlockade = (portId: PortId) => {
+    const res = runBlockade(gameState, data, portId);
+    if (!res.ok) {
+      showToast(ERROR_MESSAGES[res.error] ?? res.error, 'warning');
+      return;
+    }
+    soundEngine.play(res.value.succeeded ? 'fanfare' : 'cannon');
+    commitState(res.value.state);
+    showToast(
+      res.value.succeeded
+        ? `봉쇄 돌파 성공! 순수익 +${res.value.ducatsDelta}두카트 · 평판 상승`
+        : `봉쇄 돌파 실패! 내구도 -${res.value.hullDamage}`,
+      res.value.succeeded ? 'gold' : 'warning',
+    );
+  };
+
+  const handleAssistSiege = (portId: PortId) => {
+    const res = assistPortSiege(gameState, data, portId);
+    if (!res.ok) {
+      showToast(ERROR_MESSAGES[res.error] ?? res.error, 'warning');
+      return;
+    }
+    soundEngine.play('fanfare');
+    commitState(res.value.state);
+    const portName = data.portsById.get(portId)?.name ?? portId;
+    const ownerName = data.factionsById.get(res.value.newOwnerId)?.shortName ?? res.value.newOwnerId;
+    showToast(`${portName} 항구 점령 완료! 새 관할: ${ownerName}`, 'gold');
+  };
+
   const handleAvoidEncounter = () => {
     if (!encounterFleet) return;
     const next: GameState = {
@@ -796,6 +831,8 @@ export function App() {
           onSignMarque={handleSignMarque}
           onResignMarque={handleResignMarque}
           onPardon={handlePardon}
+          onRunBlockade={handleRunBlockade}
+          onAssistSiege={handleAssistSiege}
           onHighlightPort={handleHighlightPort}
           onSailToPort={handleSailToPortFromLedger}
           onPeekMap={() => setPortModalOpen(false)}

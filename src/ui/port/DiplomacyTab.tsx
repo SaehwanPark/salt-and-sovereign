@@ -6,7 +6,9 @@ import {
   getMajorFactions,
   getPardonCost,
   getPlayerRelation,
+  getPortOwnerId,
   getPortTariffAdjustment,
+  getSiegeOpportunity,
   getStandingLabel,
   WORLD_CONSTANTS,
 } from '../../core/index.ts';
@@ -20,6 +22,8 @@ interface DiplomacyPanelProps {
   readonly onSignMarque?: (factionId: FactionId) => void;
   readonly onResignMarque?: () => void;
   readonly onPardon?: (factionId: FactionId) => void;
+  readonly onRunBlockade?: (portId: PortId) => void;
+  readonly onAssistSiege?: (portId: PortId) => void;
 }
 
 const STANDING_BADGE: Readonly<Record<string, string>> = {
@@ -44,10 +48,15 @@ export function DiplomacyTab({
   onSignMarque,
   onResignMarque,
   onPardon,
+  onRunBlockade,
+  onAssistSiege,
 }: DiplomacyPanelProps) {
   const majors = getMajorFactions(data);
   const currentPort = dockedPortId ? data.portsById.get(dockedPortId) ?? null : null;
-  const currentFaction = currentPort ? data.factionsById.get(currentPort.factionId) ?? null : null;
+  const currentFaction = currentPort
+    ? data.factionsById.get(getPortOwnerId(state.diplomacy, data, currentPort.id)) ?? null
+    : null;
+  const siegeOpp = currentPort ? getSiegeOpportunity(state, data, currentPort.id) : null;
   const tariff = currentPort ? getPortTariffAdjustment(state, data, currentPort.id) : null;
   const risk = currentPort ? computePortRisk(state, data, currentPort.id) : null;
   const blockade = currentPort
@@ -119,6 +128,44 @@ export function DiplomacyTab({
         </div>
       )}
 
+      {/* Active blockade / siege player intervention */}
+      {currentPort && siegeOpp && (
+        <div className="rounded-lg px-3 py-2 bg-gradient-to-r from-[#5a1f1f] via-[#702626] to-[#5a1f1f] text-[#fff4e6] border border-[#e9c46a]/60 flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <div className="font-bold text-xs flex items-center gap-1.5">
+              <span>{currentPort.name} 해역 봉쇄 · 공성 전선</span>
+            </div>
+            <div className="text-[11px] text-[#f5d5c8] mt-0.5">
+              포위국: <strong>{data.factionsById.get(siegeOpp.besiegerFactionId)?.shortName ?? siegeOpp.besiegerFactionId}</strong>
+              {' · '}수비국: <strong>{data.factionsById.get(siegeOpp.ownerFactionId)?.shortName ?? siegeOpp.ownerFactionId}</strong>
+              {siegeOpp.cannotCaptureReason ? ` · ${siegeOpp.cannotCaptureReason}` : ''}
+            </div>
+          </div>
+          <div className="flex flex-wrap items-center gap-1.5">
+            {onRunBlockade && (
+              <button
+                type="button"
+                disabled={state.ducats < WORLD_CONSTANTS.BLOCKADE_RUN_COST}
+                onClick={() => onRunBlockade(currentPort.id)}
+                className="px-2.5 py-1 rounded bg-[#21593b] hover:bg-[#2a704b] disabled:opacity-45 text-[#fffaf0] text-[11px] font-bold border border-[#8fd3aa]/50 cursor-pointer"
+              >
+                봉쇄 돌파 ({siegeOpp.blockadeSuccessPct}% · {WORLD_CONSTANTS.BLOCKADE_RUN_COST}d)
+              </button>
+            )}
+            {onAssistSiege && (
+              <button
+                type="button"
+                disabled={!siegeOpp.canAssistSiege || state.ducats < siegeOpp.siegeCost}
+                onClick={() => onAssistSiege(currentPort.id)}
+                className="px-2.5 py-1 rounded bg-[#c89f52] hover:bg-[#ddb463] disabled:opacity-45 text-[#1b1207] text-[11px] font-bold border border-[#fff0be]/60 cursor-pointer"
+              >
+                공성 지원 · 점령 ({siegeOpp.siegeCost}d)
+              </button>
+            )}
+          </div>
+        </div>
+      )}
+
       {/* False flag switcher */}
       <div className="parchment-card rounded-lg px-3 py-2">
         <div className="flex flex-wrap items-center justify-between gap-2 mb-1.5">
@@ -177,7 +224,9 @@ export function DiplomacyTab({
           const pardonCost = getPardonCost(state, f.id);
           const canBrokerHere =
             currentPort !== null &&
-            (currentPort.isFreePort || currentPort.isOutlawPort || currentPort.factionId === f.id);
+            (currentPort.isFreePort ||
+              currentPort.isOutlawPort ||
+              getPortOwnerId(state.diplomacy, data, currentPort.id) === f.id);
           const hasThisMarque = activeMarque?.patronFactionId === f.id;
           const marqueFee = pRel.standing === 'allied' ? 0 : WORLD_CONSTANTS.MARQUE_FEE;
           const canSignMarque =

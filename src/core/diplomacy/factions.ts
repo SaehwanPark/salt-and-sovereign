@@ -1,3 +1,4 @@
+import { computeOfficerBonuses } from '../fleet/officers.ts';
 import { clamp, distance } from '../geometry.ts';
 import { isEventActiveOnDay } from '../economy/events.ts';
 import { nextRandom } from '../rng.ts';
@@ -30,7 +31,11 @@ export type DiplomacyError =
   | 'NO_MARQUE'
   | 'ALREADY_AT_PEACE'
   | 'PARDON_NOT_AVAILABLE'
-  | 'SAME_FLAG';
+  | 'SAME_FLAG'
+  | 'NO_ACTIVE_BLOCKADE'
+  | 'NOT_NEAR_PORT'
+  | 'CANNOT_CAPTURE_PORT'
+  | 'LAST_PORT_PROTECTED';
 
 export function relationKey(a: FactionId | string, b: FactionId | string): string {
   return a < b ? `${a}::${b}` : `${b}::${a}`;
@@ -40,8 +45,26 @@ export function getMajorFactions(data: StaticGameData): readonly FactionDef[] {
   return data.factions.filter((f) => f.isMajor);
 }
 
-export function getFactionPorts(data: StaticGameData, factionId: FactionId | string): readonly PortDef[] {
-  return data.ports.filter((p) => p.factionId === factionId);
+export function getPortOwnerId(
+  diplomacy: DiplomacyState,
+  data: StaticGameData,
+  portId: PortId | string,
+): FactionId {
+  const override = diplomacy.portOwners[portId];
+  if (override && data.factionsById.has(override)) return override;
+  const port = data.portsById.get(portId as PortId);
+  return port?.factionId ?? ('free' as FactionId);
+}
+
+export function getFactionPorts(
+  data: StaticGameData,
+  factionId: FactionId | string,
+  diplomacy?: DiplomacyState,
+): readonly PortDef[] {
+  return data.ports.filter((p) => {
+    const owner = diplomacy ? getPortOwnerId(diplomacy, data, p.id) : p.factionId;
+    return owner === factionId;
+  });
 }
 
 export function getPlayerStanding(reputation: number): PlayerStanding {
@@ -105,10 +128,16 @@ export function createInitialDiplomacyState(data: StaticGameData): DiplomacyStat
     }
   }
 
+  const portOwners: Record<string, FactionId> = {};
+  for (const p of data.ports) {
+    portOwners[p.id] = p.factionId;
+  }
+
   return {
     factions,
     relations,
     playerRelations,
+    portOwners,
     letterOfMarque: null,
     falseFlagFactionId: null,
     lastMacroAiDay: 1,
@@ -196,7 +225,8 @@ export function isPortInWarZone(
 ): boolean {
   const port = data.portsById.get(portId as PortId);
   if (!port) return false;
-  const faction = data.factionsById.get(port.factionId);
+  const ownerId = getPortOwnerId(state.diplomacy, data, port.id);
+  const faction = data.factionsById.get(ownerId);
   if (!faction?.isMajor) return false;
   return getFactionsAtWarWith(state.diplomacy, faction.id, data).length > 0;
 }
@@ -221,8 +251,9 @@ export function getPortTariffAdjustment(
   if (port.isFreePort) {
     return { buyDiscountPct: 2, sellBonusPct: 2, shipyardDiscountPct: 0, label: '자유항 우대' };
   }
-  const rel = getPlayerRelation(state.diplomacy, port.factionId);
-  const hasMarqueWithPort = state.diplomacy.letterOfMarque?.patronFactionId === port.factionId;
+  const ownerId = getPortOwnerId(state.diplomacy, data, port.id);
+  const rel = getPlayerRelation(state.diplomacy, ownerId);
+  const hasMarqueWithPort = state.diplomacy.letterOfMarque?.patronFactionId === ownerId;
 
   if (rel.standing === 'allied') {
     return {
@@ -271,19 +302,20 @@ export function canDockAtPort(
   if (port.isFreePort || port.isOutlawPort) {
     return { allowed: true, smuggled: false };
   }
-  const faction = data.factionsById.get(port.factionId);
+  const ownerId = getPortOwnerId(state.diplomacy, data, port.id);
+  const faction = data.factionsById.get(ownerId);
   if (!faction?.isMajor) {
     return { allowed: true, smuggled: false };
   }
 
-  const rel = getPlayerRelation(state.diplomacy, port.factionId);
+  const rel = getPlayerRelation(state.diplomacy, ownerId);
   if (rel.standing !== 'hostile') {
     return { allowed: true, smuggled: false };
   }
 
   // Hostile port: smuggling allowed if flying a non-hostile false flag (port's own or neutral/allied nation).
   const flag = state.diplomacy.falseFlagFactionId;
-  if (flag && !areFactionsAtWar(state.diplomacy, flag, port.factionId)) {
+  if (flag && !areFactionsAtWar(state.diplomacy, flag, ownerId)) {
     return { allowed: true, smuggled: true };
   }
 
@@ -599,7 +631,7 @@ export function pardonWithFaction(
   const canBrokerHere =
     currentPort.isFreePort ||
     currentPort.isOutlawPort ||
-    currentPort.factionId === targetFactionId;
+    getPortOwnerId(state.diplomacy, data, currentPort.id) === targetFactionId;
   if (!canBrokerHere) return err('PARDON_NOT_AVAILABLE');
 
   const cost = getPardonCost(state, targetFactionId);
@@ -718,7 +750,8 @@ export function computePortRisk(
     score += 24;
     factors.push('교전국 항구');
   }
-  const rel = getPlayerRelation(state.diplomacy, port.factionId);
+  const ownerId = getPortOwnerId(state.diplomacy, data, port.id);
+  const rel = getPlayerRelation(state.diplomacy, ownerId);
   if (!port.isFreePort && !port.isOutlawPort && rel.standing === 'hostile') {
     score += 32;
     factors.push('적대 세력 관할');
@@ -742,4 +775,252 @@ export function computePortRisk(
   const label =
     level === 'extreme' ? '극위험' : level === 'danger' ? '위험' : level === 'caution' ? '주의' : '안전';
   return { score: finalScore, level, label, factors };
+}
+
+export interface SiegeOpportunity {
+  readonly portId: PortId;
+  readonly ownerFactionId: FactionId;
+  readonly besiegerFactionId: FactionId;
+  readonly canRunBlockade: boolean;
+  readonly blockadeSuccessPct: number;
+  readonly canAssistSiege: boolean;
+  readonly siegeCost: number;
+  readonly cannotCaptureReason?: string;
+}
+
+export function getSiegeOpportunity(
+  state: GameState,
+  data: StaticGameData,
+  portId: PortId,
+): SiegeOpportunity | null {
+  const port = data.portsById.get(portId);
+  if (!port) return null;
+  const blockade = getActiveBlockadeForPort(state.worldEvents, portId, state.day);
+  if (!blockade || !blockade.sourceFactionId) return null;
+
+  const ownerFactionId = getPortOwnerId(state.diplomacy, data, portId);
+  const besiegerFactionId = blockade.sourceFactionId;
+  const shipDef = data.shipsById.get(state.ship.shipId);
+  const bonuses = computeOfficerBonuses(state.hiredOfficerIds, data);
+  const speedBonus = shipDef ? Math.round((shipDef.speed - 104) * 0.45) : 0;
+  const windBonus = shipDef ? Math.round((shipDef.windEfficiency - 1.0) * 60) : 0;
+  const blockadeSuccessPct = clamp(
+    52 + speedBonus + windBonus + Math.round(bonuses.speedPct * 0.8 + bonuses.windEffPct * 0.5),
+    35,
+    92,
+  );
+
+  const ownerPortsCount = getFactionPorts(data, ownerFactionId, state.diplomacy).length;
+  const marqueDiscount =
+    state.diplomacy.letterOfMarque?.patronFactionId === besiegerFactionId ? 150 : 0;
+  const siegeCost = Math.max(200, WORLD_CONSTANTS.SIEGE_ASSIST_COST - marqueDiscount);
+
+  let canAssistSiege = true;
+  let cannotCaptureReason: string | undefined;
+  if (port.isFreePort || port.isOutlawPort) {
+    canAssistSiege = false;
+    cannotCaptureReason = '자유항·무법항은 점령할 수 없습니다.';
+  } else if (ownerPortsCount <= 1) {
+    canAssistSiege = false;
+    cannotCaptureReason = '세력의 마지막 항구는 보호됩니다.';
+  } else if (!areFactionsAtWar(state.diplomacy, ownerFactionId, besiegerFactionId)) {
+    canAssistSiege = false;
+    cannotCaptureReason = '교전 중인 세력이 아닙니다.';
+  }
+
+  return {
+    portId,
+    ownerFactionId,
+    besiegerFactionId,
+    canRunBlockade: true,
+    blockadeSuccessPct,
+    canAssistSiege,
+    siegeCost,
+    ...(cannotCaptureReason ? { cannotCaptureReason } : {}),
+  };
+}
+
+/**
+ * Player intervention: attempt to slip past a naval blockade to aid the port's defenders.
+ * Success lifts the blockade early, awards blockade-runner pay and reputation.
+ * Failure inflicts moderate hull damage (never below 12) without soft-locking.
+ */
+export function runBlockade(
+  state: GameState,
+  data: StaticGameData,
+  portId: PortId,
+): Result<{ readonly state: GameState; readonly succeeded: boolean; readonly ducatsDelta: number; readonly hullDamage: number }, DiplomacyError> {
+  const port = data.portsById.get(portId);
+  if (!port) return err('UNKNOWN_FACTION');
+  const nearPort =
+    (state.status.kind === 'docked' && state.status.portId === portId) ||
+    distance(state.ship.x, state.ship.y, port.x, port.y) <= WORLD_CONSTANTS.DOCK_RADIUS * 2.5;
+  if (!nearPort) return err('NOT_NEAR_PORT');
+
+  const opp = getSiegeOpportunity(state, data, portId);
+  if (!opp) return err('NO_ACTIVE_BLOCKADE');
+  if (state.ducats < WORLD_CONSTANTS.BLOCKADE_RUN_COST) return err('INSUFFICIENT_FUNDS');
+
+  const roll = nextRandom(state.rngState);
+  const succeeded = roll.value * 100 < opp.blockadeSuccessPct;
+  const ownerDef = data.factionsById.get(opp.ownerFactionId);
+  const ownerName = ownerDef?.shortName ?? '수비대';
+  const prevOwnerRel = state.diplomacy.playerRelations[opp.ownerFactionId] ?? { reputation: 0, bounty: 0 };
+
+  if (succeeded) {
+    const reward = 340 + WORLD_CONSTANTS.BLOCKADE_RUN_COST;
+    const nextEvents = state.worldEvents.filter(
+      (ev) => !(ev.kind === 'blockade' && ev.portId === portId),
+    );
+    return ok({
+      succeeded: true,
+      ducatsDelta: reward - WORLD_CONSTANTS.BLOCKADE_RUN_COST,
+      hullDamage: 0,
+      state: {
+        ...state,
+        rngState: roll.state,
+        ducats: state.ducats - WORLD_CONSTANTS.BLOCKADE_RUN_COST + reward,
+        worldEvents: nextEvents,
+        diplomacy: {
+          ...state.diplomacy,
+          playerRelations: {
+            ...state.diplomacy.playerRelations,
+            [opp.ownerFactionId]: {
+              ...prevOwnerRel,
+              reputation: clamp(prevOwnerRel.reputation + WORLD_CONSTANTS.BLOCKADE_BREAK_REP_BONUS, -100, 100),
+            },
+          },
+        },
+        stats: {
+          ...state.stats,
+          blockadesBroken: state.stats.blockadesBroken + 1,
+        },
+        recentLog: [
+          {
+            id: state.nextLogId,
+            day: state.day,
+            text: `${port.name} 봉쇄 돌파 성공! ${ownerName} 보답 +${reward}두카트 · 평판 +${WORLD_CONSTANTS.BLOCKADE_BREAK_REP_BONUS}`,
+            tone: 'gold' as const,
+          },
+          ...state.recentLog,
+        ].slice(0, 20),
+        nextLogId: state.nextLogId + 1,
+      },
+    });
+  }
+
+  const hullDamage = Math.min(Math.max(0, state.ship.hull - 12), 16);
+  return ok({
+    succeeded: false,
+    ducatsDelta: -WORLD_CONSTANTS.BLOCKADE_RUN_COST,
+    hullDamage,
+    state: {
+      ...state,
+      rngState: roll.state,
+      ducats: state.ducats - WORLD_CONSTANTS.BLOCKADE_RUN_COST,
+      ship: {
+        ...state.ship,
+        hull: Math.max(12, state.ship.hull - hullDamage),
+        morale: Math.max(25, state.ship.morale - 4),
+      },
+      recentLog: [
+        {
+          id: state.nextLogId,
+          day: state.day,
+          text: `${port.name} 봉쇄선 돌파 실패 — 포격 피해(-${hullDamage} 내구도). 함선 수리 후 재시도하세요.`,
+          tone: 'warning' as const,
+        },
+        ...state.recentLog,
+      ].slice(0, 20),
+      nextLogId: state.nextLogId + 1,
+    },
+  });
+}
+
+/**
+ * Player intervention: fund and join a besieging faction's assault on a blockaded port,
+ * flipping sovereignty immediately when eligible (never free/outlaw ports or a faction's last port).
+ */
+export function assistPortSiege(
+  state: GameState,
+  data: StaticGameData,
+  portId: PortId,
+): Result<{ readonly state: GameState; readonly newOwnerId: FactionId; readonly cost: number }, DiplomacyError> {
+  const port = data.portsById.get(portId);
+  if (!port) return err('UNKNOWN_FACTION');
+  const nearPort =
+    (state.status.kind === 'docked' && state.status.portId === portId) ||
+    distance(state.ship.x, state.ship.y, port.x, port.y) <= WORLD_CONSTANTS.DOCK_RADIUS * 2.5;
+  if (!nearPort) return err('NOT_NEAR_PORT');
+
+  const opp = getSiegeOpportunity(state, data, portId);
+  if (!opp) return err('NO_ACTIVE_BLOCKADE');
+  if (!opp.canAssistSiege) {
+    return err(opp.cannotCaptureReason?.includes('마지막') ? 'LAST_PORT_PROTECTED' : 'CANNOT_CAPTURE_PORT');
+  }
+  if (state.ducats < opp.siegeCost) return err('INSUFFICIENT_FUNDS');
+
+  const newOwnerDef = data.factionsById.get(opp.besiegerFactionId);
+  const oldOwnerDef = data.factionsById.get(opp.ownerFactionId);
+  const prevNewRel = state.diplomacy.playerRelations[opp.besiegerFactionId] ?? { reputation: 0, bounty: 0 };
+  const prevOldRel = state.diplomacy.playerRelations[opp.ownerFactionId] ?? { reputation: 0, bounty: 0 };
+
+  const decisionText = `${newOwnerDef?.shortName ?? opp.besiegerFactionId} 함대가 플레이어 공성 지원으로 ${port.name} 항구를 점령했습니다! (${oldOwnerDef?.shortName ?? opp.ownerFactionId} → ${newOwnerDef?.shortName ?? opp.besiegerFactionId})`;
+
+  return ok({
+    newOwnerId: opp.besiegerFactionId,
+    cost: opp.siegeCost,
+    state: {
+      ...state,
+      ducats: state.ducats - opp.siegeCost,
+      worldEvents: state.worldEvents.filter(
+        (ev) => !(ev.kind === 'blockade' && ev.portId === portId),
+      ),
+      diplomacy: {
+        ...state.diplomacy,
+        portOwners: {
+          ...state.diplomacy.portOwners,
+          [portId]: opp.besiegerFactionId,
+        },
+        playerRelations: {
+          ...state.diplomacy.playerRelations,
+          [opp.besiegerFactionId]: {
+            ...prevNewRel,
+            reputation: clamp(prevNewRel.reputation + WORLD_CONSTANTS.SIEGE_ASSIST_REP_BONUS, -100, 100),
+          },
+          [opp.ownerFactionId]: {
+            ...prevOldRel,
+            reputation: clamp(prevOldRel.reputation - 10, -100, 100),
+          },
+        },
+        recentDecisions: [
+          {
+            id: state.diplomacy.nextDecisionId,
+            day: state.day,
+            factionId: opp.besiegerFactionId,
+            targetFactionId: opp.ownerFactionId,
+            portId,
+            kind: 'capture' as const,
+            text: decisionText,
+          },
+          ...state.diplomacy.recentDecisions,
+        ].slice(0, 18),
+        nextDecisionId: state.diplomacy.nextDecisionId + 1,
+      },
+      stats: {
+        ...state.stats,
+        portsCaptured: state.stats.portsCaptured + 1,
+      },
+      recentLog: [
+        {
+          id: state.nextLogId,
+          day: state.day,
+          text: decisionText,
+          tone: 'gold' as const,
+        },
+        ...state.recentLog,
+      ].slice(0, 20),
+      nextLogId: state.nextLogId + 1,
+    },
+  });
 }

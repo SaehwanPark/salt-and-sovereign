@@ -2,6 +2,7 @@ import {
   computePortRisk,
   findBestLedgerRoutes,
   getActiveBlockadeForPort,
+  getPortOwnerId,
   getPortPriceQuote,
   getQuoteContextForState,
   getShipTradeInValue,
@@ -185,7 +186,8 @@ export function LedgerTab({ state, data, portId, onHighlightPort, onSailToPort }
           {data.ports.map((port) => {
             const visited = state.stats.portsVisited.includes(port.id);
             const origins = data.goods.filter((g) => port.market[g.id]?.isOrigin);
-            const faction = data.factionsById.get(port.factionId);
+            const ownerId = getPortOwnerId(state.diplomacy, data, port.id);
+            const faction = data.factionsById.get(ownerId);
             const risk = computePortRisk(state, data, port.id);
             const blockade = getActiveBlockadeForPort(state.worldEvents, port.id, state.day);
             const riskColor =

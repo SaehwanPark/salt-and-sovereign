@@ -99,6 +99,7 @@ const VALID_DECISION_KINDS = new Set<string>([
   'peace',
   'privateer',
   'blockade',
+  'capture',
   'pirate_hunt',
   'alliance',
   'conversion',
@@ -377,6 +378,8 @@ export function validateSaveEnvelope(
       ? Math.floor(s.stats.privateersConverted)
       : 0,
     bountyPaid: isFiniteNum(s.stats.bountyPaid) ? Math.round(s.stats.bountyPaid) : 0,
+    portsCaptured: isFiniteNum(s.stats.portsCaptured) ? Math.floor(s.stats.portsCaptured) : 0,
+    blockadesBroken: isFiniteNum(s.stats.blockadesBroken) ? Math.floor(s.stats.blockadesBroken) : 0,
   };
 
   // Log validation
@@ -710,10 +713,24 @@ export function validateSaveEnvelope(
       }
     }
 
+    const portOwners: Record<string, FactionId> = { ...defaultDiplomacy.portOwners };
+    if (isRecord(rawDip.portOwners)) {
+      for (const [pid, fid] of Object.entries(rawDip.portOwners)) {
+        if (
+          data.portsById.has(pid as PortId) &&
+          typeof fid === 'string' &&
+          data.factionsById.has(fid as FactionId)
+        ) {
+          portOwners[pid] = fid as FactionId;
+        }
+      }
+    }
+
     diplomacy = {
       factions,
       relations,
       playerRelations,
+      portOwners,
       letterOfMarque,
       falseFlagFactionId,
       lastMacroAiDay: isFiniteNum(rawDip.lastMacroAiDay) ? Math.floor(rawDip.lastMacroAiDay) : Math.floor(s.day),
