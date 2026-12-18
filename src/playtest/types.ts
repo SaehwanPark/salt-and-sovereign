@@ -1,4 +1,23 @@
-import type { GoodId, PortId, PriceCause, RoutePoint, ShipId } from '../core/index.ts';
+import type {
+  BattleHeading,
+  CabinAllocation,
+  FactionId,
+  FactionRelationStatus,
+  GoodId,
+  NpcFleetId,
+  NpcFleetKind,
+  OfficerBonuses,
+  OfficerId,
+  OfficerRole,
+  PlayerStanding,
+  PortId,
+  PriceCause,
+  RoutePoint,
+  RouteRiskLevel,
+  SeasonId,
+  ShipId,
+  WorldEventKind,
+} from '../core/index.ts';
 
 export type PlaytestVisibility = 'player' | 'inspector';
 
@@ -52,6 +71,21 @@ export interface PlaytestTelemetry {
   readonly minDucats: number;
   readonly visitedPortOrder: readonly PortId[];
   readonly galleonAcquiredDay: number | null;
+  readonly battlesStarted: number;
+  readonly battlesWon: number;
+  readonly shipsCaptured: number;
+  readonly shipsSunk: number;
+  readonly battlesFled: number;
+  readonly battlesLost: number;
+  readonly officersHired: number;
+  readonly cabinRefits: number;
+  readonly marquesSigned: number;
+  readonly pardonsPaid: number;
+  readonly bountyPaid: number;
+  readonly privateersConverted: number;
+  readonly falseFlagDetections: number;
+  readonly hostileDockBlocks: number;
+  readonly encountersTriggered: number;
   readonly ducatHistory: readonly DucatSample[];
 }
 
@@ -64,8 +98,12 @@ export interface MarketQuoteView {
   readonly basePrice: number;
   readonly stock: number;
   readonly targetStock: number;
+  readonly stockMultiplier: number;
+  readonly seasonMultiplier: number;
+  readonly eventMultiplier: number;
   readonly cause: PriceCause;
   readonly causeLabel: string;
+  readonly causeDetail?: string;
   readonly trend: 'up' | 'down' | 'flat';
   readonly deltaPercent: number;
   readonly isOrigin: boolean;
@@ -81,8 +119,11 @@ export interface ShipyardOfferView {
   readonly price: number;
   readonly tradeInValue: number;
   readonly netCost: number;
+  readonly discountedPrice: number;
   readonly maxCargo: number;
   readonly maxHull: number;
+  readonly baseCannons: number;
+  readonly cabinSlots: number;
   readonly speed: number;
   readonly windEfficiency: number;
   readonly minCrew: number;
@@ -109,9 +150,119 @@ export interface RouteOpportunityView {
   readonly staleDays: number;
 }
 
+export interface WorldEventView {
+  readonly id: number;
+  readonly kind: WorldEventKind;
+  readonly portId: PortId;
+  readonly portName: string;
+  readonly label: string;
+  readonly description: string;
+  readonly priceMultiplier: number;
+  readonly remainingDays: number;
+}
+
+export interface OfficerSummaryView {
+  readonly officerId: OfficerId;
+  readonly name: string;
+  readonly role: OfficerRole;
+  readonly isHistorical: boolean;
+  readonly hireCost: number;
+  readonly bonuses: OfficerBonuses;
+}
+
+export interface RumorSummaryView {
+  readonly id: number;
+  readonly day: number;
+  readonly title: string;
+  readonly text: string;
+  readonly targetPortId: PortId | null;
+  readonly goodId: GoodId | null;
+  readonly tone: 'info' | 'gold' | 'warning';
+}
+
+export interface NearbyNpcView {
+  readonly fleetId: NpcFleetId;
+  readonly kind: NpcFleetKind;
+  readonly factionId: FactionId;
+  readonly factionName: string;
+  readonly name: string;
+  readonly captainName: string;
+  readonly shipId: ShipId;
+  readonly distance: number;
+  readonly hostileToPlayer: boolean;
+  readonly hull: number;
+  readonly maxHull: number;
+  readonly cannons: number;
+  readonly crew: number;
+  readonly ducats: number;
+  readonly attackLegality: 'pirate_hunt' | 'legal_marque' | 'war_enemy' | 'illegal';
+  readonly attackLabel: string;
+}
+
+export interface DiplomacyFactionView {
+  readonly factionId: FactionId;
+  readonly name: string;
+  readonly shortName: string;
+  readonly treasury: number;
+  readonly navalStrength: number;
+  readonly privateerCount: number;
+  readonly reputation: number;
+  readonly standing: PlayerStanding;
+  readonly bounty: number;
+  readonly pardonCost: number;
+  readonly canBrokerPardonHere: boolean;
+  readonly warEnemies: readonly FactionId[];
+}
+
+export interface BattleView {
+  readonly turn: number;
+  readonly windHeading: BattleHeading;
+  readonly phase: 'player_turn' | 'victory_sunk' | 'victory_captured' | 'fled' | 'defeated';
+  readonly ap: number;
+  readonly player: {
+    readonly x: number;
+    readonly y: number;
+    readonly heading: BattleHeading;
+    readonly hull: number;
+    readonly maxHull: number;
+    readonly crew: number;
+    readonly maxCrew: number;
+    readonly cannons: number;
+    readonly bracing: boolean;
+  };
+  readonly enemy: {
+    readonly name: string;
+    readonly kind: NpcFleetKind;
+    readonly factionId: FactionId;
+    readonly x: number;
+    readonly y: number;
+    readonly heading: BattleHeading;
+    readonly hull: number;
+    readonly maxHull: number;
+    readonly crew: number;
+    readonly maxCrew: number;
+    readonly morale: number;
+    readonly cannons: number;
+  };
+  readonly enemyInPortArc: boolean;
+  readonly enemyInStarboardArc: boolean;
+  readonly canBoard: boolean;
+  readonly fleeChancePct: number;
+  readonly capturedShipId: ShipId | null;
+  readonly lootDucats: number;
+  readonly prizeShipValue: number;
+  readonly recentLog: readonly string[];
+}
+
 export interface PlaytestObservation {
   readonly visibility: PlaytestVisibility;
   readonly day: number;
+  readonly season: {
+    readonly id: SeasonId;
+    readonly name: string;
+    readonly dayInSeason: number;
+    readonly year: number;
+  };
   readonly ducats: number;
   readonly netWorthEstimate: number;
   readonly galleonGoal: {
@@ -152,6 +303,9 @@ export interface PlaytestObservation {
     readonly waterDays: number;
     readonly usedCargo: number;
     readonly maxCargo: number;
+    readonly cannons: number;
+    readonly cabinSlots: number;
+    readonly cabins: CabinAllocation;
     readonly cargo: readonly {
       readonly goodId: GoodId;
       readonly name: string;
@@ -188,6 +342,37 @@ export interface PlaytestObservation {
     readonly waterPerDay: number;
   } | null;
   readonly ledgerRoutes: readonly RouteOpportunityView[];
+  readonly worldEvents: readonly WorldEventView[];
+  readonly tavern: {
+    readonly rumors: readonly RumorSummaryView[];
+    readonly availableOfficers: readonly OfficerSummaryView[];
+    readonly hiredOfficers: readonly OfficerSummaryView[];
+    readonly combinedBonuses: OfficerBonuses;
+  };
+  readonly diplomacy: {
+    readonly falseFlagFactionId: FactionId | null;
+    readonly letterOfMarque: { readonly patronFactionId: FactionId; readonly issuedDay: number } | null;
+    readonly currentPortFactionId: FactionId | null;
+    readonly currentPortTariff: {
+      readonly buyDiscountPct: number;
+      readonly sellBonusPct: number;
+      readonly shipyardDiscountPct: number;
+      readonly label: string;
+    } | null;
+    readonly currentPortRisk: {
+      readonly score: number;
+      readonly level: RouteRiskLevel;
+      readonly label: string;
+      readonly factors: readonly string[];
+    } | null;
+    readonly factions: readonly DiplomacyFactionView[];
+    readonly activeWars: readonly { readonly a: FactionId; readonly b: FactionId; readonly status: FactionRelationStatus }[];
+    readonly lastMacroAiDay: number;
+    readonly recentDecisions: readonly { readonly day: number; readonly kind: string; readonly text: string }[];
+  };
+  readonly nearbyNpcFleets: readonly NearbyNpcView[];
+  readonly activeEncounter: NearbyNpcView | null;
+  readonly activeBattle: BattleView | null;
   readonly portsVisitedCount: number;
   readonly totalPortsCount: number;
   readonly stats: {
@@ -208,6 +393,12 @@ export interface PortDirectoryEntry {
   readonly name: string;
   readonly englishName: string;
   readonly regionId: string;
+  readonly factionId: FactionId;
+  readonly isFreePort: boolean;
+  readonly isOutlawPort: boolean;
+  readonly canDockNow: boolean;
+  readonly riskScore: number;
+  readonly riskLevel: RouteRiskLevel;
   readonly culture: string;
   readonly x: number;
   readonly y: number;
@@ -248,9 +439,14 @@ export interface VoyageAdvanceSummary {
   readonly landCollisions: number;
   readonly rescuedToPortId: PortId | null;
   readonly arrivedPortId: PortId | null;
+  readonly encounterFleetId: NpcFleetId | null;
+  readonly falseFlagDetected: boolean;
+  readonly hostileDockBlocked: boolean;
   readonly stopReason:
     | 'arrived'
     | 'rescued'
+    | 'encounter'
+    | 'hostile_port'
     | 'low_supplies'
     | 'time_limit'
     | 'no_route'

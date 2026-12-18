@@ -169,11 +169,12 @@ export function advanceSailingStep(
   let nextHeading = state.ship.headingRad;
   let turnFactor = 1;
   if (input.desiredHeadingRad !== null && throttle > 0) {
-    const turnRate = 3.2 * clamp(120 / shipDef.speed, 0.75, 1.25);
+    // Keep agile fast ships (e.g., Brigantine) nimble so they don't overshoot tight capes.
+    const turnRate = 3.6 * clamp(shipDef.speed / 118, 0.95, 1.38);
     const headingDelta = Math.abs(normalizeAngle(input.desiredHeadingRad - state.ship.headingRad));
     // Ease forward speed during sharp turns so ships pivot cleanly out of harbors and around capes.
-    if (headingDelta > 0.65) {
-      turnFactor = clamp(1 - (headingDelta - 0.65) * 0.32, 0.38, 1);
+    if (headingDelta > 0.45) {
+      turnFactor = clamp(1 - (headingDelta - 0.45) * 0.38, 0.34, 1);
     }
     nextHeading = lerpAngle(state.ship.headingRad, input.desiredHeadingRad, clamp(turnRate * dt, 0, 1));
   }
@@ -397,9 +398,19 @@ export function advanceSailingStep(
   };
 
   // Soft-lock safeguard: emergency rescue tow when morale or hull hits critical zero.
+  // Prefer the nearest non-hostile port (including free/outlaw ports) so players aren't dumped in enemy hands.
   let rescuedToPortId: PortId | null = null;
   if (nextState.ship.morale <= 0 || nextState.ship.hull <= 0) {
-    const rescuePort = nearest ? nearest.port : data.ports[0];
+    let rescuePort = nearest ? nearest.port : data.ports[0];
+    let bestSafeDist = Infinity;
+    for (const p of data.ports) {
+      if (!canDockAtPort(nextState, data, p.id).allowed) continue;
+      const d = distance(nextX, nextY, p.x, p.y);
+      if (d < bestSafeDist) {
+        bestSafeDist = d;
+        rescuePort = p;
+      }
+    }
     if (rescuePort) {
       rescuedToPortId = rescuePort.id;
       const salvageFee = Math.min(nextState.ducats, Math.max(120, Math.round(nextState.ducats * 0.18)));

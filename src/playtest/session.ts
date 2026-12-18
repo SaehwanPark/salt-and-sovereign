@@ -3,41 +3,76 @@ import {
   adjustCrew,
   advanceRouteGuidance,
   advanceSailingStep,
+  applyBattleResolution,
   buyGood,
   buyShip,
   buySupplies,
+  canDockAtPort,
+  checkFalseFlagDetection,
+  computePortRisk,
   computeRouteDistance,
   computeWindEfficiency,
   createInitialGameState,
+  createNavalBattle,
+  dismissOfficer,
   distance,
   dockAtPort,
+  executeBattleAction,
   findBestLedgerRoutes,
+  findHostileEncounter,
   getDaysOfSupplies,
+  getEffectiveShipStats,
   getMaxBuyQuantity,
   getPortPriceQuote,
+  getPortTariffAdjustment,
+  getQuoteContextForState,
   getRepairQuote,
+  getSeasonInfo,
   getShipTradeInValue,
   getSupplyConsumptionPerDay,
   getUsedCargo,
   getWindCompassLabel,
+  hireOfficer,
   loadStaticGameData,
+  pardonWithFaction,
   parseSaveJson,
   planSeaRoute,
+  refitCabins,
   repairShip,
+  resignLetterOfMarque,
   restAtPort,
   sellGood,
   serializeSave,
+  setFalseFlag,
+  setNpcFleetCooldown,
   setSail,
+  signLetterOfMarque,
 } from '../core/index.ts';
 import type {
+  BattleAction,
+  BattleState,
+  CabinAllocation,
+  CaptureChoice,
+  FactionId,
   GameState,
   GoodId,
+  NpcFleetId,
+  NpcFleetState,
+  OfficerId,
   PortId,
   PriceCause,
   RoutePoint,
   ShipId,
   StaticGameData,
 } from '../core/index.ts';
+import {
+  buildBattleView,
+  buildDiplomacyView,
+  buildNpcView,
+  buildTavernView,
+  buildVisibleNpcViews,
+  buildWorldEventViews,
+} from './views.ts';
 import type {
   DucatSample,
   MarketQuoteView,
@@ -75,6 +110,19 @@ interface MutableTelemetry {
   minDucats: number;
   visitedPortOrder: PortId[];
   galleonAcquiredDay: number | null;
+  battlesStarted: number;
+  battlesWon: number;
+  shipsCaptured: number;
+  shipsSunk: number;
+  battlesFled: number;
+  battlesLost: number;
+  officersHired: number;
+  cabinRefits: number;
+  marquesSigned: number;
+  pardonsPaid: number;
+  falseFlagDetections: number;
+  hostileDockBlocks: number;
+  encountersTriggered: number;
   ducatHistory: DucatSample[];
 }
 
@@ -103,6 +151,19 @@ const ERROR_LABELS: Readonly<Record<string, string>> = {
   NO_SUPPLIES: '식량과 식수가 부족해 출항할 수 없습니다.',
   ALREADY_FULL_HULL: '이미 선체가 완벽한 상태입니다.',
   INVALID_QUANTITY: '유효하지 않은 수량입니다.',
+  PORT_HOSTILE: '적대 항구라 입항이 거부되었습니다! 위장 깃발·무법항(튀니스)·사면을 이용하세요.',
+  ROSTER_FULL: '고용 가능한 항해사 정원(3명)이 가득 찼습니다.',
+  ALREADY_HIRED: '이미 승선 중인 항해사입니다.',
+  NOT_IN_TAVERN: '현재 이 항구 주점에 없는 인물입니다.',
+  CARGO_EXCEEDS_CAPACITY: '현재 화물이 새 화물칸 용량을 초과합니다.',
+  CREW_EXCEEDS_CAPACITY: '현재 선원이 새 선원실 정원을 초과합니다.',
+  INVALID_SLOTS: '선실 총 슬롯 수가 일치하지 않습니다.',
+  HOSTILE_FACTION: '적대 관계인 국가와는 사략 면허를 맺을 수 없습니다.',
+  INSUFFICIENT_REPUTATION: '사략 면허 발급에는 평판 10 이상이 필요합니다.',
+  PARDON_NOT_AVAILABLE: '이 항구에서는 해당 국가 사면을 중개할 수 없습니다 (무법항/자유항 이용).',
+  ALREADY_AT_PEACE: '이미 적대 상태가 아니며 현상금도 없습니다.',
+  NO_MARQUE: '보유 중인 사략 면허가 없습니다.',
+  SAME_FLAG: '이미 동일한 깃발을 게양 중입니다.',
 };
 
 const WAYPOINT_ARRIVAL_RADIUS = 16;
@@ -132,6 +193,19 @@ function createInitialTelemetry(initialState: GameState): MutableTelemetry {
     minDucats: initialState.ducats,
     visitedPortOrder: startVisited,
     galleonAcquiredDay: initialState.stats.galleonAcquired ? initialState.day : null,
+    battlesStarted: 0,
+    battlesWon: 0,
+    shipsCaptured: 0,
+    shipsSunk: 0,
+    battlesFled: 0,
+    battlesLost: 0,
+    officersHired: 0,
+    cabinRefits: 0,
+    marquesSigned: 0,
+    pardonsPaid: 0,
+    falseFlagDetections: 0,
+    hostileDockBlocks: 0,
+    encountersTriggered: 0,
     ducatHistory: [
       {
         day: initialState.day,
@@ -152,6 +226,8 @@ export class PlaytestSession {
   private visibility: PlaytestVisibility;
   private state: GameState;
   private activeRoute: ActiveRouteState | null = null;
+  private activeEncounter: NpcFleetState | null = null;
+  private activeBattle: BattleState | null = null;
   private telemetry: MutableTelemetry;
   private notes: TesterNote[] = [];
   private nextNoteId = 1;
@@ -217,6 +293,21 @@ export class PlaytestSession {
       minDucats: this.telemetry.minDucats,
       visitedPortOrder: [...this.telemetry.visitedPortOrder],
       galleonAcquiredDay: this.telemetry.galleonAcquiredDay,
+      battlesStarted: this.telemetry.battlesStarted,
+      battlesWon: this.telemetry.battlesWon,
+      shipsCaptured: this.telemetry.shipsCaptured,
+      shipsSunk: this.telemetry.shipsSunk,
+      battlesFled: this.telemetry.battlesFled,
+      battlesLost: this.telemetry.battlesLost,
+      officersHired: this.telemetry.officersHired,
+      cabinRefits: this.telemetry.cabinRefits,
+      marquesSigned: this.telemetry.marquesSigned,
+      pardonsPaid: this.telemetry.pardonsPaid,
+      bountyPaid: this.state.stats.bountyPaid,
+      privateersConverted: this.state.stats.privateersConverted,
+      falseFlagDetections: this.telemetry.falseFlagDetections,
+      hostileDockBlocks: this.telemetry.hostileDockBlocks,
+      encountersTriggered: this.telemetry.encountersTriggered,
       ducatHistory: [...this.telemetry.ducatHistory],
     };
   }
@@ -238,6 +329,8 @@ export class PlaytestSession {
       ...(options.seed !== undefined ? { seed: options.seed } : {}),
     });
     this.activeRoute = null;
+    this.activeEncounter = null;
+    this.activeBattle = null;
     this.telemetry = createInitialTelemetry(this.state);
     this.notes = [];
     this.nextNoteId = 1;
@@ -259,7 +352,8 @@ export class PlaytestSession {
       if (dockedPortId) {
         const entry = this.state.markets[dockedPortId]?.[goodId];
         if (entry) {
-          cargoValue += getPortPriceQuote(entry, goodId as GoodId).sellPrice * lot.quantity;
+          const ctx = getQuoteContextForState(this.state, this.data, dockedPortId);
+          cargoValue += getPortPriceQuote(entry, goodId as GoodId, ctx).sellPrice * lot.quantity;
           continue;
         }
       }
@@ -299,11 +393,13 @@ export class PlaytestSession {
 
     if (dockedPort) {
       const portMarket = s.markets[dockedPort.id] ?? {};
+      const quoteCtx = getQuoteContextForState(s, this.data, dockedPort.id);
+      const tariff = getPortTariffAdjustment(s, this.data, dockedPort.id);
       market = this.data.goods
         .map((good): MarketQuoteView | null => {
           const entry = portMarket[good.id];
           if (!entry) return null;
-          const quote = getPortPriceQuote(entry, good.id);
+          const quote = getPortPriceQuote(entry, good.id, quoteCtx);
           const lot = s.ship.cargo[good.id];
           return {
             goodId: good.id,
@@ -314,8 +410,12 @@ export class PlaytestSession {
             basePrice: quote.basePrice,
             stock: quote.stock,
             targetStock: quote.targetStock,
+            stockMultiplier: Math.round(quote.stockMultiplier * 100) / 100,
+            seasonMultiplier: Math.round(quote.seasonMultiplier * 100) / 100,
+            eventMultiplier: Math.round(quote.eventMultiplier * 100) / 100,
             cause: quote.cause,
             causeLabel: quote.causeLabel,
+            ...(quote.causeDetail ? { causeDetail: quote.causeDetail } : {}),
             trend: quote.trend,
             deltaPercent: quote.deltaPercent,
             isOrigin: quote.isOrigin,
@@ -331,17 +431,21 @@ export class PlaytestSession {
       const tradeInValue = shipDef ? getShipTradeInValue(shipDef, s.ship.hull) : 0;
       const offers: ShipyardOfferView[] = this.data.ships.map((offer) => {
         const isCurrent = offer.id === s.ship.shipId;
-        const netCost = isCurrent ? 0 : Math.max(0, offer.price - tradeInValue);
+        const discountedPrice = Math.round(offer.price * (1 - tariff.shipyardDiscountPct / 100));
+        const netCost = isCurrent ? 0 : Math.max(0, discountedPrice - tradeInValue);
         const availableHere = dockedPort.availableShips.includes(offer.id);
         return {
           shipId: offer.id,
           name: offer.name,
           tier: offer.tier,
           price: offer.price,
+          discountedPrice,
           tradeInValue,
           netCost,
           maxCargo: offer.maxCargo,
           maxHull: offer.maxHull,
+          baseCannons: offer.baseCannons,
+          cabinSlots: offer.cabinSlots,
           speed: offer.speed,
           windEfficiency: offer.windEfficiency,
           minCrew: offer.minCrew,
@@ -423,9 +527,20 @@ export class PlaytestSession {
               : null,
           };
 
+    const effStats = shipDef
+      ? getEffectiveShipStats(shipDef, s.ship.cabins)
+      : { maxCargo: 0, maxCrew: s.ship.crew, cannons: 0 };
+    const seasonInfo = getSeasonInfo(s.day);
+
     const obs: PlaytestObservation = {
       visibility: this.visibility,
       day: s.day,
+      season: {
+        id: seasonInfo.id,
+        name: seasonInfo.name,
+        dayInSeason: seasonInfo.dayInSeason,
+        year: seasonInfo.year,
+      },
       ducats: s.ducats,
       netWorthEstimate: netWorth,
       galleonGoal: {
@@ -442,14 +557,17 @@ export class PlaytestSession {
         maxHull: shipDef?.maxHull ?? s.ship.hull,
         crew: s.ship.crew,
         minCrew: shipDef?.minCrew ?? 1,
-        maxCrew: shipDef?.maxCrew ?? s.ship.crew,
+        maxCrew: effStats.maxCrew,
         morale: s.ship.morale,
         food: s.ship.food,
         water: s.ship.water,
         foodDays,
         waterDays,
         usedCargo: getUsedCargo(s.ship.cargo, this.data),
-        maxCargo: shipDef?.maxCargo ?? 0,
+        maxCargo: effStats.maxCargo,
+        cannons: effStats.cannons,
+        cabinSlots: shipDef?.cabinSlots ?? 0,
+        cabins: s.ship.cabins,
         cargo,
       },
       wind: {
@@ -463,6 +581,12 @@ export class PlaytestSession {
       shipyard,
       supplies,
       ledgerRoutes,
+      worldEvents: buildWorldEventViews(s, this.data),
+      tavern: buildTavernView(s, this.data, dockedPort),
+      diplomacy: buildDiplomacyView(s, this.data, dockedPort),
+      nearbyNpcFleets: buildVisibleNpcViews(s, this.data),
+      activeEncounter: this.activeEncounter ? buildNpcView(s, this.data, this.activeEncounter) : null,
+      activeBattle: this.activeBattle ? buildBattleView(this.activeBattle) : null,
       portsVisitedCount: s.stats.portsVisited.length,
       totalPortsCount: this.data.ports.length,
       stats: {
@@ -494,11 +618,19 @@ export class PlaytestSession {
     return this.data.ports.map((port) => {
       const ledgerEntry = this.state.ledger[port.id];
       const visited = this.state.stats.portsVisited.includes(port.id);
+      const risk = computePortRisk(this.state, this.data, port.id);
+      const dockPerm = canDockAtPort(this.state, this.data, port.id);
       const base: PortDirectoryEntry = {
         portId: port.id,
         name: port.name,
         englishName: port.englishName,
         regionId: port.regionId,
+        factionId: port.factionId,
+        isFreePort: port.isFreePort,
+        isOutlawPort: port.isOutlawPort,
+        canDockNow: dockPerm.allowed,
+        riskScore: risk.score,
+        riskLevel: risk.level,
         culture: port.culture,
         x: port.x,
         y: port.y,
@@ -513,6 +645,7 @@ export class PlaytestSession {
 
       if (this.visibility === 'inspector') {
         const portMarket = this.state.markets[port.id] ?? {};
+        const quoteCtx = getQuoteContextForState(this.state, this.data, port.id);
         const actual: Record<
           string,
           {
@@ -527,7 +660,7 @@ export class PlaytestSession {
         for (const good of this.data.goods) {
           const entry = portMarket[good.id];
           if (!entry) continue;
-          const q = getPortPriceQuote(entry, good.id);
+          const q = getPortPriceQuote(entry, good.id, quoteCtx);
           actual[good.id] = {
             buyPrice: q.buyPrice,
             sellPrice: q.sellPrice,
@@ -699,7 +832,7 @@ export class PlaytestSession {
       };
     }
 
-    const res = restAtPort(this.state);
+    const res = restAtPort(this.state, this.data);
     if (!res.ok) {
       return this.fail('supplies_rest', res.error, `휴식 실패: ${res.error}`);
     }
@@ -716,12 +849,257 @@ export class PlaytestSession {
     };
   }
 
+  public hireOfficer(officerId: OfficerId): PlaytestActionOutcome {
+    const res = hireOfficer(this.state, this.data, officerId);
+    if (!res.ok) {
+      return this.fail('tavern_hire', res.error, ERROR_LABELS[res.error] ?? `항해사 고용 실패: ${res.error}`);
+    }
+    this.state = res.value.state;
+    this.telemetry.actionCount++;
+    this.telemetry.officersHired++;
+    this.recordDucatSnapshot(`hire:${officerId}`);
+    return {
+      ok: true,
+      action: 'tavern_hire',
+      summary: `${res.value.officer.name} 항해사를 영입했습니다.`,
+      details: { officerId, hireCost: res.value.officer.hireCost },
+      observation: this.observe(),
+    };
+  }
+
+  public dismissOfficer(officerId: OfficerId): PlaytestActionOutcome {
+    const res = dismissOfficer(this.state, this.data, officerId);
+    if (!res.ok) {
+      return this.fail('tavern_dismiss', res.error, ERROR_LABELS[res.error] ?? `해임 실패: ${res.error}`);
+    }
+    this.state = res.value;
+    this.telemetry.actionCount++;
+    return {
+      ok: true,
+      action: 'tavern_dismiss',
+      summary: '항해사와의 계약을 종료했습니다.',
+      details: { officerId },
+      observation: this.observe(),
+    };
+  }
+
+  public refitCabins(cabins: CabinAllocation): PlaytestActionOutcome {
+    const res = refitCabins(this.state, this.data, cabins);
+    if (!res.ok) {
+      return this.fail('shipyard_refit', res.error, ERROR_LABELS[res.error] ?? `선실 개조 실패: ${res.error}`);
+    }
+    this.state = res.value.state;
+    this.telemetry.actionCount++;
+    this.telemetry.cabinRefits++;
+    this.recordDucatSnapshot('refit');
+    return {
+      ok: true,
+      action: 'shipyard_refit',
+      summary: `선실 개조 완료 (화물 ${cabins.cargo}/포갑판 ${cabins.guns}/선원실 ${cabins.quarters}, -${res.value.cost}).`,
+      details: { cabins, cost: res.value.cost },
+      observation: this.observe(),
+    };
+  }
+
+  public diplomacyAction(
+    action: 'set_false_flag' | 'sign_marque' | 'resign_marque' | 'pardon',
+    factionId?: FactionId | null,
+  ): PlaytestActionOutcome {
+    if (action === 'set_false_flag') {
+      const res = setFalseFlag(this.state, this.data, factionId ?? null);
+      if (!res.ok) {
+        return this.fail('diplomacy_flag', res.error, ERROR_LABELS[res.error] ?? `깃발 변경 실패: ${res.error}`);
+      }
+      this.state = res.value;
+      this.telemetry.actionCount++;
+      return {
+        ok: true,
+        action: 'diplomacy_flag',
+        summary: factionId ? `${factionId} 위장 깃발 게양.` : '중립 자유 깃발 게양.',
+        details: { falseFlagFactionId: factionId ?? null },
+        observation: this.observe(),
+      };
+    }
+    if (action === 'resign_marque') {
+      const res = resignLetterOfMarque(this.state, this.data);
+      if (!res.ok) {
+        return this.fail('diplomacy_resign_marque', res.error, ERROR_LABELS[res.error] ?? `면허 반납 실패: ${res.error}`);
+      }
+      this.state = res.value;
+      this.telemetry.actionCount++;
+      return {
+        ok: true,
+        action: 'diplomacy_resign_marque',
+        summary: '사략 면허를 반납했습니다.',
+        observation: this.observe(),
+      };
+    }
+    if (!factionId) {
+      return this.fail('diplomacy', 'UNKNOWN_FACTION', 'factionId가 필요합니다.');
+    }
+    if (action === 'sign_marque') {
+      const res = signLetterOfMarque(this.state, this.data, factionId);
+      if (!res.ok) {
+        return this.fail('diplomacy_sign_marque', res.error, ERROR_LABELS[res.error] ?? `사략 계약 실패: ${res.error}`);
+      }
+      this.state = res.value;
+      this.telemetry.actionCount++;
+      this.telemetry.marquesSigned++;
+      this.recordDucatSnapshot(`marque:${factionId}`);
+      return {
+        ok: true,
+        action: 'diplomacy_sign_marque',
+        summary: `${factionId} 사략 면허 발급 완료.`,
+        details: { factionId },
+        observation: this.observe(),
+      };
+    }
+    const res = pardonWithFaction(this.state, this.data, factionId);
+    if (!res.ok) {
+      return this.fail('diplomacy_pardon', res.error, ERROR_LABELS[res.error] ?? `사면 실패: ${res.error}`);
+    }
+    this.state = res.value.state;
+    this.telemetry.actionCount++;
+    this.telemetry.pardonsPaid++;
+    this.recordDucatSnapshot(`pardon:${factionId}`);
+    return {
+      ok: true,
+      action: 'diplomacy_pardon',
+      summary: `${factionId} 사면·뇌물 완료 (-${res.value.cost.toLocaleString()} 두카트).`,
+      details: { factionId, cost: res.value.cost },
+      observation: this.observe(),
+    };
+  }
+
+  public encounterAction(
+    action: 'engage' | 'avoid' | 'initiate',
+    fleetId?: NpcFleetId,
+  ): PlaytestActionOutcome {
+    if (action === 'initiate') {
+      if (this.state.status.kind !== 'sailing') {
+        return this.fail('encounter_initiate', 'NOT_SAILING', '항해 중일 때만 함대에 접근할 수 있습니다.');
+      }
+      if (!fleetId) {
+        return this.fail('encounter_initiate', 'UNKNOWN_FLEET', 'fleetId가 필요합니다.');
+      }
+      const target = this.state.npcFleets.find((f) => f.id === fleetId);
+      if (!target) {
+        return this.fail('encounter_initiate', 'UNKNOWN_FLEET', `알 수 없는 함대 ID: ${fleetId}`);
+      }
+      this.activeEncounter = target;
+      this.activeRoute = null;
+      this.telemetry.actionCount++;
+      this.telemetry.encountersTriggered++;
+      return {
+        ok: true,
+        action: 'encounter_initiate',
+        summary: `${target.name}(${target.captainName})와(과) 조우했습니다.`,
+        details: { fleetId: target.id, kind: target.kind },
+        observation: this.observe(),
+      };
+    }
+    if (!this.activeEncounter) {
+      return this.fail('encounter', 'NO_ENCOUNTER', '현재 진행 중인 함대 조우가 없습니다.');
+    }
+    if (action === 'avoid') {
+      const fleet = this.activeEncounter;
+      this.state = {
+        ...this.state,
+        npcFleets: setNpcFleetCooldown(
+          this.state.npcFleets,
+          fleet.id,
+          this.state.day + WORLD_CONSTANTS.NPC_COOLDOWN_DAYS,
+        ),
+      };
+      this.activeEncounter = null;
+      this.telemetry.actionCount++;
+      return {
+        ok: true,
+        action: 'encounter_avoid',
+        summary: `${fleet.name}과(와)의 교전을 회피했습니다.`,
+        details: { fleetId: fleet.id },
+        observation: this.observe(),
+      };
+    }
+    const fleet = this.activeEncounter;
+    this.activeBattle = createNavalBattle(this.state, this.data, fleet);
+    this.activeEncounter = null;
+    this.telemetry.actionCount++;
+    this.telemetry.battlesStarted++;
+    return {
+      ok: true,
+      action: 'encounter_engage',
+      summary: `${fleet.name}(${fleet.captainName})와(과) 전술 해전을 개시했습니다.`,
+      details: { fleetId: fleet.id },
+      observation: this.observe(),
+    };
+  }
+
+  public battleAction(
+    action: BattleAction | { readonly type: 'finish'; readonly captureChoice?: CaptureChoice },
+  ): PlaytestActionOutcome {
+    if (!this.activeBattle) {
+      return this.fail('battle', 'NO_BATTLE', '현재 진행 중인 해전이 없습니다.');
+    }
+    if (action.type === 'finish') {
+      const phaseKind = this.activeBattle.phase.kind;
+      const res = applyBattleResolution(
+        this.state,
+        this.data,
+        this.activeBattle,
+        action.captureChoice,
+      );
+      if (!res.ok) {
+        return this.fail('battle_finish', 'INVALID_PHASE', res.error);
+      }
+      this.state = res.value;
+      this.activeBattle = null;
+      this.telemetry.actionCount++;
+      if (phaseKind === 'victory_sunk') {
+        this.telemetry.battlesWon++;
+        this.telemetry.shipsSunk++;
+      } else if (phaseKind === 'victory_captured') {
+        this.telemetry.battlesWon++;
+        this.telemetry.shipsCaptured++;
+      } else if (phaseKind === 'fled') {
+        this.telemetry.battlesFled++;
+      } else if (phaseKind === 'defeated') {
+        this.telemetry.battlesLost++;
+      }
+      if (this.state.stats.galleonAcquired && this.telemetry.galleonAcquiredDay === null) {
+        this.telemetry.galleonAcquiredDay = this.state.day;
+      }
+      this.recordDucatSnapshot(`battle:${phaseKind}`);
+      return {
+        ok: true,
+        action: 'battle_finish',
+        summary: `해전 결산 완료 (${phaseKind}).`,
+        details: { phase: phaseKind, ducats: this.state.ducats },
+        observation: this.observe(),
+      };
+    }
+    const res = executeBattleAction(this.activeBattle, action);
+    if (!res.ok) {
+      return this.fail('battle_action', res.error, `해전 행동 불가: ${res.error}`);
+    }
+    this.activeBattle = res.value;
+    this.telemetry.actionCount++;
+    return {
+      ok: true,
+      action: `battle_${action.type}`,
+      summary: res.value.log[0]?.text ?? `해전 행동: ${action.type}`,
+      details: { phase: res.value.phase.kind, turn: res.value.turn },
+      observation: this.observe(),
+    };
+  }
+
   public sailToPort(
     portId: PortId,
     options: {
       readonly autoAdvance?: boolean;
       readonly maxDays?: number;
       readonly stopOnLowSupplyDays?: number;
+      readonly autoAvoidEncounters?: boolean;
     } = {},
   ): PlaytestActionOutcome {
     const port = this.data.portsById.get(portId);
@@ -784,6 +1162,9 @@ export class PlaytestSession {
     const advance = this.advanceInternal({
       maxDays: options.maxDays ?? 25,
       stopOnLowSupplyDays: options.stopOnLowSupplyDays ?? 2,
+      ...(options.autoAvoidEncounters !== undefined
+        ? { autoAvoidEncounters: options.autoAvoidEncounters }
+        : {}),
     });
     const summaryText =
       advance.stopReason === 'arrived'
@@ -893,7 +1274,8 @@ export class PlaytestSession {
     }
     const res = dockAtPort(this.state, this.data, targetId);
     if (!res.ok) {
-      return this.fail('dock', res.error, `입항 실패: ${res.error}`);
+      if (res.error === 'PORT_HOSTILE') this.telemetry.hostileDockBlocks++;
+      return this.fail('dock', res.error, ERROR_LABELS[res.error] ?? `입항 실패: ${res.error}`);
     }
     this.state = res.value;
     this.activeRoute = null;
@@ -992,6 +1374,7 @@ export class PlaytestSession {
     readonly stopOnLowSupplyDays: number;
     readonly manualHeadingRad?: number;
     readonly manualThrottle?: number;
+    readonly autoAvoidEncounters?: boolean;
   }): VoyageAdvanceSummary {
     const startDayFloat = this.state.day + this.state.dayProgress;
     const startDist = this.state.stats.distanceSailed;
@@ -1009,6 +1392,10 @@ export class PlaytestSession {
     let stopReason: VoyageAdvanceSummary['stopReason'] = 'time_limit';
     let rescuedToPortId: PortId | null = null;
     let arrivedPortId: PortId | null = null;
+    let encounterFleetId: NpcFleetId | null = null;
+    let falseFlagDetected = false;
+    let hostileDockBlocked = false;
+    let flagCheckAccum = 0;
 
     const maxSteps = Math.max(
       1,
@@ -1043,6 +1430,12 @@ export class PlaytestSession {
             this.trackVisitedPort(arrivedPortId);
             this.recordDucatSnapshot(`dock:${arrivedPortId}`);
             stopReason = 'arrived';
+            break;
+          } else if (dockRes.error === 'PORT_HOSTILE') {
+            hostileDockBlocked = true;
+            this.telemetry.hostileDockBlocks++;
+            this.activeRoute = null;
+            stopReason = 'hostile_port';
             break;
           }
         } else if (guidance.reachedOpenPoint) {
@@ -1083,6 +1476,75 @@ export class PlaytestSession {
         this.recordDucatSnapshot(`rescue:${step.rescuedToPortId}`);
         stopReason = 'rescued';
         break;
+      }
+
+      // Check false flag detection near navy patrols (matches WorldMapScene cadence).
+      flagCheckAccum += STEP_DT_SECONDS;
+      if (this.state.diplomacy.falseFlagFactionId && flagCheckAccum >= 1.8) {
+        for (const f of this.state.npcFleets) {
+          if (f.kind !== 'navy') continue;
+          if (
+            distance(this.state.ship.x, this.state.ship.y, f.x, f.y) <=
+            WORLD_CONSTANTS.FALSE_FLAG_DETECT_RADIUS
+          ) {
+            flagCheckAccum = 0;
+            const det = checkFalseFlagDetection(this.state, f);
+            this.state = { ...this.state, rngState: det.rngState, diplomacy: det.diplomacy };
+            if (det.detected) {
+              falseFlagDetected = true;
+              this.telemetry.falseFlagDetections++;
+              const fn = this.data.factionsById.get(f.factionId)?.shortName ?? '해군';
+              this.state = {
+                ...this.state,
+                recentLog: [
+                  {
+                    id: this.state.nextLogId,
+                    day: this.state.day,
+                    text: `${fn} 해군에게 위장 깃발이 발각되었습니다! (평판 -10, 현상금 +150)`,
+                    tone: 'warning' as const,
+                  },
+                  ...this.state.recentLog,
+                ].slice(0, 20),
+                nextLogId: this.state.nextLogId + 1,
+              };
+            }
+            break;
+          }
+        }
+      }
+
+      // Hostile NPC encounter check (matches WorldMapScene harbor safe zone).
+      const inHarborSafeZone = this.data.ports.some(
+        (p) => distance(this.state.ship.x, this.state.ship.y, p.x, p.y) <= WORLD_CONSTANTS.DOCK_RADIUS + 46,
+      );
+      const hostile = inHarborSafeZone
+        ? null
+        : findHostileEncounter(
+            this.state.npcFleets,
+            this.state.ship.x,
+            this.state.ship.y,
+            this.state.day,
+            WORLD_CONSTANTS.NPC_ENCOUNTER_RADIUS,
+            this.state.diplomacy,
+          );
+      if (hostile) {
+        this.telemetry.encountersTriggered++;
+        if (options.autoAvoidEncounters) {
+          this.state = {
+            ...this.state,
+            npcFleets: setNpcFleetCooldown(
+              this.state.npcFleets,
+              hostile.id,
+              this.state.day + WORLD_CONSTANTS.NPC_COOLDOWN_DAYS,
+            ),
+          };
+        } else {
+          this.activeEncounter = hostile;
+          this.activeRoute = null;
+          encounterFleetId = hostile.id;
+          stopReason = 'encounter';
+          break;
+        }
       }
 
       if (throttle > 0) {
@@ -1128,6 +1590,9 @@ export class PlaytestSession {
       landCollisions: collisions,
       rescuedToPortId,
       arrivedPortId,
+      encounterFleetId,
+      falseFlagDetected,
+      hostileDockBlocked,
       stopReason,
     };
   }

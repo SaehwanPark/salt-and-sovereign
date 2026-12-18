@@ -1,5 +1,9 @@
 @import "tailwindcss";
 
+@theme {
+  --font-sans: "Noto Sans KR", system-ui, -apple-system, sans-serif;
+}
+
 :root {
   --navy-deep: #0b1c2c;
   --navy-panel: rgba(13, 30, 46, 0.92);

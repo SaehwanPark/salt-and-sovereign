@@ -288,10 +288,21 @@ function resolveBroadside(
       next = { ...next, phase: { kind: 'defeated' } };
       next = appendBattleLog(next, '기함이 크게 파손되어 전투에서 패배했습니다. 인근 항구로 예인됩니다.', 'warning');
     }
-  } else if (isPlayer && nextDefender.crew <= 0) {
+  } else if (
+    isPlayer &&
+    (nextDefender.crew <= 0 ||
+      (next.enemyKind === 'merchant' &&
+        (nextDefender.hull <= nextDefender.maxHull * 0.35 || nextDefender.crew <= 5)))
+  ) {
     const loot = buildLoot(next, true);
     next = { ...next, phase: { kind: 'victory_captured', loot, capturedShipId: nextDefender.shipId } };
-    next = appendBattleLog(next, `${defender.name}의 저항이 무너져 나포했습니다!`, 'gold');
+    next = appendBattleLog(
+      next,
+      next.enemyKind === 'merchant' && nextDefender.crew > 0
+        ? `${defender.name} 선장이 백기를 들고 항복했습니다! 나포에 성공했습니다!`
+        : `${defender.name}의 저항이 무너져 나포했습니다!`,
+      'gold',
+    );
   }
 
   return ok(next);
@@ -395,17 +406,45 @@ function stepEnemyTurn(battle: BattleState): BattleState {
     if (wantsMove) {
       next = { ...next, enemy: { ...next.enemy, x: nx, y: ny } };
     } else {
-      // Turn to present broadside to the player.
-      const portTiles = getBroadsideTiles(
-        { ...next.enemy, heading: getPortHeading(next.enemy.heading) },
+      // Turn to present broadside to the player; if neither single turn aligns, turn toward player.
+      const portH = getPortHeading(next.enemy.heading);
+      const stbdH = getStarboardHeading(next.enemy.heading);
+      const portAligned = getBroadsideTiles(
+        { ...next.enemy, heading: portH },
         'port',
         next.gridWidth,
         next.gridHeight,
-      );
-      const bestHeading =
-        portTiles.some((t) => t.x === next.player.x && t.y === next.player.y)
-          ? getPortHeading(next.enemy.heading)
-          : getStarboardHeading(next.enemy.heading);
+      ).some((t) => t.x === next.player.x && t.y === next.player.y) ||
+        getBroadsideTiles(
+          { ...next.enemy, heading: portH },
+          'starboard',
+          next.gridWidth,
+          next.gridHeight,
+        ).some((t) => t.x === next.player.x && t.y === next.player.y);
+      const stbdAligned = getBroadsideTiles(
+        { ...next.enemy, heading: stbdH },
+        'port',
+        next.gridWidth,
+        next.gridHeight,
+      ).some((t) => t.x === next.player.x && t.y === next.player.y) ||
+        getBroadsideTiles(
+          { ...next.enemy, heading: stbdH },
+          'starboard',
+          next.gridWidth,
+          next.gridHeight,
+        ).some((t) => t.x === next.player.x && t.y === next.player.y);
+      let bestHeading = portH;
+      if (portAligned) {
+        bestHeading = portH;
+      } else if (stbdAligned) {
+        bestHeading = stbdH;
+      } else {
+        const [px, py] = HEADING_VECS[portH];
+        const [sx, sy] = HEADING_VECS[stbdH];
+        const dPort = manhattanDist({ x: next.enemy.x + px, y: next.enemy.y + py }, next.player);
+        const dStbd = manhattanDist({ x: next.enemy.x + sx, y: next.enemy.y + sy }, next.player);
+        bestHeading = dPort <= dStbd ? portH : stbdH;
+      }
       next = { ...next, enemy: { ...next.enemy, heading: bestHeading } };
     }
   }
@@ -631,11 +670,36 @@ export function applyBattleResolution(
         nextCabins = getDefaultCabins(prizeDef);
         nextHull = Math.max(Math.round(prizeDef.maxHull * 0.45), Math.round(battle.enemy.hull));
         nextCrew = clamp(nextCrew, prizeDef.minCrew, prizeDef.maxCrew);
-        freeCargo = Math.max(
-          0,
-          getEffectiveShipStats(prizeDef, nextCabins).maxCargo - getUsedCargo(nextCargo, data),
-        );
-        prizeNote = `${prizeDef.name}을(를) 새 기함으로 편입 (기존선 매각 +${oldTradeIn.toLocaleString()})`;
+        const capMax = getEffectiveShipStats(prizeDef, nextCabins).maxCargo;
+        let currentUsed = getUsedCargo(nextCargo, data);
+        let liquidatedValue = 0;
+        if (currentUsed > capMax) {
+          // Liquidate excess cargo from lowest unit value upward so usedCargo <= maxCargo invariant holds.
+          const lots = Object.entries(nextCargo)
+            .filter(([, lot]) => lot.quantity > 0)
+            .sort((a, b) => {
+              const ga = data.goodsById.get(a[0] as GoodId)?.basePrice ?? 0;
+              const gb = data.goodsById.get(b[0] as GoodId)?.basePrice ?? 0;
+              return ga - gb;
+            });
+          for (const [goodId, lot] of lots) {
+            if (currentUsed <= capMax) break;
+            const gDef = data.goodsById.get(goodId as GoodId);
+            const wt = Math.max(1, gDef?.unitWeight ?? 1);
+            const excessUnits = Math.min(lot.quantity, Math.ceil((currentUsed - capMax) / wt));
+            if (excessUnits <= 0) continue;
+            const remain = lot.quantity - excessUnits;
+            if (remain <= 0) delete nextCargo[goodId];
+            else nextCargo[goodId] = { quantity: remain, avgBuyPrice: lot.avgBuyPrice };
+            currentUsed -= excessUnits * wt;
+            liquidatedValue += Math.round(excessUnits * (gDef?.basePrice ?? 20) * 0.75);
+          }
+          nextDucats += liquidatedValue;
+        }
+        freeCargo = Math.max(0, capMax - getUsedCargo(nextCargo, data));
+        prizeNote = `${prizeDef.name}을(를) 새 기함으로 편입 (기존선 매각 +${oldTradeIn.toLocaleString()}${
+          liquidatedValue > 0 ? `, 초과 화물 처분 +${liquidatedValue.toLocaleString()}` : ''
+        })`;
       }
     } else {
       nextDucats += battle.phase.loot.prizeShipValue;

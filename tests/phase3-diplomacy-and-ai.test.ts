@@ -6,6 +6,7 @@ import {
   buyGood,
   canDockAtPort,
   canPrivateerLegallyTarget,
+  checkFalseFlagDetection,
   computePortRisk,
   convertPrivateersToPirates,
   createBlockadeEvent,
@@ -349,5 +350,43 @@ describe('Phase 3 Macro Utility AI, privateer conversion, economy & v3 save migr
     expect(migrated.value.schemaVersion).toBe(3);
     expect(Object.keys(migrated.value.state.diplomacy.factions).length).toBeGreaterThanOrEqual(4);
     expect(migrated.value.state.npcFleets[0]?.factionId).toBeTruthy();
+  });
+
+  it('skips false-flag detection near neutral same-flag navy and varies macro AI beyond pirate hunts', () => {
+    const base = createInitialGameState(data, { seed: 42 });
+    const flagged = setFalseFlag(base, data, 'portugal' as FactionId);
+    expect(flagged.ok).toBe(true);
+    if (!flagged.ok) return;
+
+    const ptNavy: NpcFleetState = {
+      ...flagged.value.npcFleets.find((f) => f.kind === 'navy')!,
+      factionId: 'portugal' as FactionId,
+      x: flagged.value.ship.x + 15,
+      y: flagged.value.ship.y,
+    };
+    const det = checkFalseFlagDetection(flagged.value, ptNavy);
+    expect(det.detected).toBe(false);
+
+    // Run 120 macro AI days and verify diplomacy executes diverse actions (not only pirate_hunt).
+    let s = base;
+    const kinds = new Set<string>();
+    for (let day = 6; day <= 120; day += 5) {
+      const r = advanceMacroFactionAi(s, data, day);
+      const top = r.diplomacy.recentDecisions[0];
+      if (top && top.day === day) kinds.add(top.kind);
+      s = {
+        ...s,
+        day,
+        rngState: r.rngState,
+        diplomacy: r.diplomacy,
+        worldEvents: r.worldEvents,
+        rumors: r.rumors,
+        npcFleets: r.npcFleets,
+        nextEventId: r.nextEventId,
+        nextRumorId: r.nextRumorId,
+        nextNpcFleetId: r.nextNpcFleetId,
+      };
+    }
+    expect(kinds.size).toBeGreaterThanOrEqual(3);
   });
 });

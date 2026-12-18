@@ -767,6 +767,19 @@ export class WorldMapScene extends Phaser.Scene {
               if (det.detected) {
                 soundEngine.play('alert');
                 const fn = this.dataRef.factionsById.get(f.factionId)?.shortName ?? '해군';
+                this.currentState = {
+                  ...this.currentState,
+                  recentLog: [
+                    {
+                      id: this.currentState.nextLogId,
+                      day: this.currentState.day,
+                      text: `${fn} 해군에게 위장 깃발이 발각되었습니다! (평판 -10, 현상금 +150)`,
+                      tone: 'warning' as const,
+                    },
+                    ...this.currentState.recentLog,
+                  ].slice(0, 20),
+                  nextLogId: this.currentState.nextLogId + 1,
+                };
                 this.callbacks.onToast(
                   `${fn} 해군에게 위장 깃발이 발각되었습니다! (현상금 +150)`,
                   'warning',
@@ -777,14 +790,20 @@ export class WorldMapScene extends Phaser.Scene {
           }
         }
 
-        const hostile = findHostileEncounter(
-          this.currentState.npcFleets,
-          this.currentState.ship.x,
-          this.currentState.ship.y,
-          this.currentState.day,
-          WORLD_CONSTANTS.NPC_ENCOUNTER_RADIUS,
-          this.currentState.diplomacy,
+        // Harbor safe zone: avoid instant hostile ambushes right outside the harbor entrance.
+        const inHarborSafeZone = this.dataRef.ports.some(
+          (p) => distance(this.currentState.ship.x, this.currentState.ship.y, p.x, p.y) <= WORLD_CONSTANTS.DOCK_RADIUS + 46,
         );
+        const hostile = inHarborSafeZone
+          ? null
+          : findHostileEncounter(
+              this.currentState.npcFleets,
+              this.currentState.ship.x,
+              this.currentState.ship.y,
+              this.currentState.day,
+              WORLD_CONSTANTS.NPC_ENCOUNTER_RADIUS,
+              this.currentState.diplomacy,
+            );
         if (hostile) {
           this.clearRouteInternal();
           soundEngine.play('alert');

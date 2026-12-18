@@ -2,6 +2,29 @@
 
 소금과 소버린(Salt and Sovereign)의 변경 이력이다. 버전 규칙(`a.b.c`)은 [docs/engineering/workflow-and-versioning.md](docs/engineering/workflow-and-versioning.md)를 따른다.
 
+## [0.5.1] — 2026-12-18
+
+### Added
+- **Phase 2·3 대응 자율 플레이테스트 하네스 확장 (`src/playtest/`)**:
+  - `views.ts` 신설 및 `PlaytestSession`·`mcpHandlers.ts` 확장: 계절, 월드 이벤트, 주점 소문/항해사 고용·해임, 선실 개조, 외교(사략 면허·위장 깃발·사면·항로 위험도·거시 AI 로그), NPC 조우 및 턴제 해전 액션/결산까지 MCP 도구 18종으로 전면 개방.
+  - `playtest_observe`·`estimateNetWorth`가 계절/이벤트/항해사/관세 반영 실가격(`getQuoteContextForState`)을 보고하도록 수정하고 `restAtPort(state, data)`가 이벤트/거시 AI를 함께 진행하도록 동기화.
+  - MCP 도구 설명의 오타(`glassware/spice` → `glass/spices`, `v1` → `v3`) 수정.
+
+### Changed
+- **AI 플레이-개선 루프 2라운드 기반 코어·밸런스·UX 퀄리티업**:
+  - **거시 전략 AI(`src/core/diplomacy/macroAi.ts`) 리밸런스**: `pirate_hunt`가 195사이클 중 177회(91%) 독점하며 전쟁·동맹이 0건이던 문제를 수정. 반복 토벌 패널티, 외교 점수 드리프트, 동맹·전쟁 효용 균형, 봉쇄 항구 분산, 실제 해적 함대 압박/소탕 효과, 한국어 조사(`josa`) 처리를 적용(전쟁 41 · 평화 36 · 해적 토벌 38 · 사략 28 · 봉쇄 22 · 동맹 20, 사략→해적 전향 33척, Day 200 평균 활성 전쟁 2.0개).
+  - **고속선 항해 선회(`src/core/world/sailing.ts`)**: 브리간틴 등 고속선이 역으로 느리게 선회해 지브롤터/세비야 연안을 긁던 문제를 수정해 고속선(+바스코 다 가마) 90항로 충돌을 `26/90 항로·59회 → 3/90 항로·3회 (-95%)`로 감소.
+  - **해전·나포 페이싱(`src/core/combat/navalBattle.ts`, `src/ui/modals/BattleModal.tsx`)**: 내구도 35% 이하 또는 선원 5명 이하 상선 항복 나포 추가, 적 함선 선회 AI 개선, `keep_ship` 시 소형 나포선 화물 초과분 자동 현금 정산(화물 불변식 보장), 나포선 제원 표시 및 순풍 효과 문구(`+12% 명중 → +12% 피해`) 수정.
+  - **경제·휴식·구조·조우 안전장치**: `findBestLedgerRoutes`가 장부에 기록된 계절·이벤트·봉쇄 승수를 보존해 수익을 추정하도록 보정, `restAtPort` 신규 월드 이벤트 로그 기록, 긴급 구조 시 비적대 항구 우선 예인, 항구 출구 안전 반경(`DOCK_RADIUS + 46`) 및 `NPC_COOLDOWN_DAYS: 4 → 6` 조정.
+
+### Fixed
+- **위장 깃발 오탐 버그 수정(`src/core/diplomacy/factions.ts`, `WorldMapScene.ts`, `session.ts`)**: 중립/동국 해군 앞에서도 위장 깃발이 발각돼 현상금이 부과되던 문제(`12/20회 → 0/20회`)를 수정하고 발각 이력을 `recentLog`에 기록.
+- **UI/시각 결함 수정**: Tailwind v4 `--font-sans`에 `Noto Sans KR`을 명시해 상단 계절 배지(`봄`) 깨짐(`□`) 해결, `PLAYTEST` 배지·토스트 위치 조정으로 `출항하기` 버튼 및 표 주석 겹침 해소, `TitleOverlay`·`HelpCreditsModal`·`ShipyardTab`의 구버전 `Phase 1 MVP` 문구 정리.
+
+### Verified
+- `npm run typecheck`, `npm run lint` (0 errors, 0 warnings), `npm run test` (**58/58**, 나포 화물 초과 정산·상선 항복·위장 깃발 동국 면역·거시 AI 다양성 계약 테스트 포함), `npm run build`, `npm run mcp:build` 통과.
+- 헤드리스 Chromium E2E 2라운드(`?playtest=1&mode=inspector&port=lisbon&seed=2026`): 콘솔/런타임 에러 0건, 타이틀·교역소(`DAY 1 [봄]`)·조선소·주점·장부·외교·중간 항해 스크린샷 검수 완료.
+
 ## [0.5.0] — 2026-12-18
 
 ### Added

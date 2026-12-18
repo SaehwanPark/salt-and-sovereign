@@ -1,7 +1,7 @@
 {
   "name": "salt-and-sovereign",
   "private": true,
-  "version": "0.5.0",
+  "version": "0.5.1",
   "type": "module",
   "description": "Browser-based 2D top-down sandbox sailing game — Phase 3 Living World, Faction AI & Diplomacy",
   "scripts": {

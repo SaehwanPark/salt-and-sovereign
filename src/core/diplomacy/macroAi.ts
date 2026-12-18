@@ -25,6 +25,14 @@ import {
   relationKey,
 } from './factions.ts';
 
+function josa(word: string, withFinal: string, withoutFinal: string): string {
+  const last = word.charCodeAt(word.length - 1);
+  if (last >= 0xac00 && last <= 0xd7a3) {
+    return `${word}${(last - 0xac00) % 28 !== 0 ? withFinal : withoutFinal}`;
+  }
+  return `${word}${withoutFinal}`;
+}
+
 export type MacroActionKind =
   | 'war'
   | 'peace'
@@ -73,15 +81,20 @@ export function evaluateFactionUtility(
     score: fState.treasury < 2800 ? 68 : fState.navalStrength < 48 ? 60 : 28,
   });
 
-  // Pirate hunt when treasury/navy are healthy and pirates exist.
+  // Pirate hunt: only high priority when pirates exceed normal baseline or navy needs readiness.
+  // Penalize repeating pirate_hunt back-to-back so wars, alliances, and diplomacy stay alive.
   const pirateCount = state.npcFleets.filter(
     (f) => f.kind === 'pirate' || f.kind === 'named_pirate',
   ).length;
-  if (pirateCount > 0 && fState.treasury >= 2600 && enemies.length === 0) {
+  const baselinePirates = WORLD_CONSTANTS.NPC_TARGET_PIRATES + WORLD_CONSTANTS.NPC_TARGET_NAMED_PIRATES;
+  const justHunted = fState.lastActionSummary.includes('해적 토벌');
+  if (pirateCount > 0 && fState.treasury >= 2400 && enemies.length === 0) {
+    const excessBonus = Math.max(0, pirateCount - baselinePirates) * 14;
+    const baseHunt = 26 + Math.min(pirateCount, baselinePirates) * 3 + excessBonus + (fState.navalStrength >= 72 ? 6 : 0);
     candidates.push({
       kind: 'pirate_hunt',
       factionId,
-      score: 42 + pirateCount * 5 + (fState.navalStrength >= 68 ? 10 : 0),
+      score: justHunted ? baseHunt - 24 : baseHunt,
     });
   }
 
@@ -126,7 +139,7 @@ export function evaluateFactionUtility(
           (ev) => ev.kind === 'blockade' && ev.portId === p.id && isEventActiveOnDay(ev, state.day),
         ),
     );
-    const targetPort = enemyPorts[0];
+    const targetPort = enemyPorts[state.day % Math.max(1, enemyPorts.length)];
     if (targetPort && fState.navalStrength >= 58 && fState.treasury >= 2800) {
       candidates.push({
         kind: 'blockade',
@@ -147,24 +160,24 @@ export function evaluateFactionUtility(
     if (
       rel.status === 'peace' &&
       enemies.length === 0 &&
-      fState.treasury >= 4200 &&
-      fState.navalStrength >= 66 &&
-      rel.score <= -20
+      fState.treasury >= 3600 &&
+      fState.navalStrength >= 60 &&
+      rel.score <= -12
     ) {
       candidates.push({
         kind: 'war',
         factionId,
         targetFactionId: other.id,
-        score: 36 + Math.abs(rel.score) * 0.75 + (myPorts.length > 1 ? 8 : 0),
+        score: 42 + Math.abs(rel.score) * 0.9 + (myPorts.length > 1 ? 8 : 0),
       });
     }
 
-    if (rel.status === 'peace' && rel.score >= 35 && fState.treasury >= 3200) {
+    if (rel.status === 'peace' && rel.score >= 18 && fState.treasury >= 2800) {
       candidates.push({
         kind: 'alliance',
         factionId,
         targetFactionId: other.id,
-        score: 30 + rel.score * 0.55,
+        score: 36 + rel.score * 0.85,
       });
     }
   }
@@ -428,6 +441,21 @@ export function advanceMacroFactionAi(
     };
   }
 
+  // Periodic diplomatic tension drift so peace can gradually cool into rivalry or warm into alliance.
+  for (let i = 0; i < majors.length; i++) {
+    const a = majors[i]!;
+    for (let j = i + 1; j < majors.length; j++) {
+      const b = majors[j]!;
+      const key = relationKey(a.id, b.id);
+      const rel = nextRelations[key];
+      if (!rel || rel.status === 'war') continue;
+      const driftRoll = randomInt(rng, -5, 5);
+      rng = driftRoll.state;
+      const nextScore = clamp(rel.score + driftRoll.value, -54, 100);
+      nextRelations[key] = { ...rel, score: nextScore };
+    }
+  }
+
   // Pick 1 faction deterministically to execute its highest-scoring utility action this cycle.
   const pickIdx = randomInt(rng, 0, majors.length - 1);
   rng = pickIdx.state;
@@ -509,7 +537,7 @@ export function advanceMacroFactionAi(
         }
         pushDecision(
           'war',
-          `${actingFaction.name}이(가) ${targetDef.name}에 선전포고했습니다!`,
+          `${josa(actingFaction.name, '이', '가')} ${targetDef.name}에 선전포고했습니다!`,
           { targetFactionId: targetDef.id, ...(targetPort ? { portId: targetPort.id } : {}) },
           'warning',
         );
@@ -604,7 +632,7 @@ export function advanceMacroFactionAi(
       const enemyName = data.factionsById.get(chosen.targetFactionId)?.shortName ?? '적국';
       pushDecision(
         'privateer',
-        `${actingFaction.shortName}이(가) ${enemyName} 상선 공격용 사략 면허 함대를 파견했습니다.`,
+        `${josa(actingFaction.shortName, '이', '가')} ${enemyName} 상선 공격용 사략 면허 함대를 파견했습니다.`,
         { targetFactionId: chosen.targetFactionId },
         'warning',
       );
@@ -614,9 +642,26 @@ export function advanceMacroFactionAi(
         treasury: Math.max(800, fState.treasury - 220),
         navalStrength: clamp(fState.navalStrength + 6, 30, 100),
       };
+      // Real world effect: push back/weaken one roaming generic pirate fleet if present.
+      const pirateIdx = npcFleets.findIndex((f) => f.kind === 'pirate');
+      let huntDetail = '근해 해적 토벌 작전을 강화했습니다.';
+      if (pirateIdx >= 0) {
+        const target = npcFleets[pirateIdx]!;
+        if (npcFleets.filter((f) => f.kind === 'pirate').length > WORLD_CONSTANTS.NPC_TARGET_PIRATES) {
+          npcFleets.splice(pirateIdx, 1);
+          huntDetail = `근해 소탕전으로 ${josa(target.name, '을', '를')} 격퇴했습니다.`;
+        } else {
+          npcFleets[pirateIdx] = {
+            ...target,
+            hull: Math.max(25, Math.round(target.hull * 0.78)),
+            cooldownUntilDay: Math.max(target.cooldownUntilDay, targetDay + 3),
+          };
+          huntDetail = `근해 토벌로 ${josa(target.name, '을', '를')} 추적·압박했습니다.`;
+        }
+      }
       pushDecision(
         'pirate_hunt',
-        `${actingFaction.shortName} 해군이 근해 해적 토벌 작전을 강화했습니다.`,
+        `${actingFaction.shortName} 해군이 ${huntDetail}`,
         { portId: actingFaction.homePortId },
         'info',
       );
@@ -630,7 +675,7 @@ export function advanceMacroFactionAi(
         };
         pushDecision(
           'alliance',
-          `${actingFaction.shortName}과(와) ${targetDef.shortName}이(가) 동맹을 맺었습니다.`,
+          `${josa(actingFaction.shortName, '과', '와')} ${josa(targetDef.shortName, '이', '가')} 동맹을 맺었습니다.`,
           { targetFactionId: targetDef.id },
           'gold',
         );

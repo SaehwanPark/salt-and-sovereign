@@ -234,7 +234,7 @@ export function ShipyardTab({ state, data, portId, onRepair, onBuyShip, onRefitC
                       {ship.name}
                       {ship.id === 'galleon' && (
                         <span className="text-[10px] px-1.5 py-0.5 rounded bg-[#b8860b]/20 text-[#7a5200] font-bold">
-                          MVP 목표
+                          최종 목표
                         </span>
                       )}
                     </div>

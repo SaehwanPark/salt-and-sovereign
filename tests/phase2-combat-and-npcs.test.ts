@@ -8,6 +8,7 @@ import {
   executeBattleAction,
   findHostileEncounter,
   getBroadsideTiles,
+  getUsedCargo,
   isPointOnLand,
   loadStaticGameData,
   parseSaveJson,
@@ -169,5 +170,45 @@ describe('Phase 2 turn-based tactical naval combat', () => {
     if (!parsed.ok) return;
     expect(parsed.value.state.npcFleets.length).toBe(start.npcFleets.length);
     expect(parsed.value.state.npcFleets[0]?.name).toBe(start.npcFleets[0]?.name);
+  });
+
+  it('surrenders crippled merchants and auto-liquidates overflow cargo when keeping a smaller prize ship', () => {
+    const { state, battle } = makeTestBattle({ kind: 'merchant', hull: 30, maxHull: 100, crew: 10 });
+    const merchantInArc = {
+      ...battle,
+      enemy: { ...battle.enemy, x: battle.player.x, y: battle.player.y + 1, hull: 45, maxHull: 100 },
+      player: { ...battle.player, cannons: 6 },
+    };
+    const shot = executeBattleAction(merchantInArc, { type: 'broadside_starboard' });
+    expect(shot.ok).toBe(true);
+    if (shot.ok && shot.value.enemy.hull > 0 && shot.value.enemy.hull <= shot.value.enemy.maxHull * 0.35) {
+      expect(shot.value.phase.kind).toBe('victory_captured');
+    }
+
+    const carrack = data.shipsById.get('carrack' as NpcFleetState['shipId'])!;
+    const loadedState = {
+      ...state,
+      ship: {
+        ...state.ship,
+        shipId: carrack.id,
+        hull: carrack.maxHull,
+        crew: 28,
+        cargo: { salt: { quantity: 140, avgBuyPrice: 15 } },
+      },
+    };
+    const capturedCaravel = {
+      ...battle,
+      phase: {
+        kind: 'victory_captured' as const,
+        loot: { ducats: 200, cargo: {}, prizeShipValue: 700 },
+        capturedShipId: 'caravel' as NpcFleetState['shipId'],
+      },
+    };
+    const kept = applyBattleResolution(loadedState, data, capturedCaravel, 'keep_ship');
+    expect(kept.ok).toBe(true);
+    if (!kept.ok) return;
+    const caravelDef = data.shipsById.get('caravel' as NpcFleetState['shipId'])!;
+    expect(getUsedCargo(kept.value.ship.cargo, data)).toBeLessThanOrEqual(caravelDef.maxCargo);
+    expect(kept.value.ducats).toBeGreaterThan(loadedState.ducats);
   });
 });
