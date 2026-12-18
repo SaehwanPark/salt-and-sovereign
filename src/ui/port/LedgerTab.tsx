@@ -1,5 +1,7 @@
 import {
+  computePortRisk,
   findBestLedgerRoutes,
+  getActiveBlockadeForPort,
   getPortPriceQuote,
   getQuoteContextForState,
   getShipTradeInValue,
@@ -183,6 +185,17 @@ export function LedgerTab({ state, data, portId, onHighlightPort, onSailToPort }
           {data.ports.map((port) => {
             const visited = state.stats.portsVisited.includes(port.id);
             const origins = data.goods.filter((g) => port.market[g.id]?.isOrigin);
+            const faction = data.factionsById.get(port.factionId);
+            const risk = computePortRisk(state, data, port.id);
+            const blockade = getActiveBlockadeForPort(state.worldEvents, port.id, state.day);
+            const riskColor =
+              risk.level === 'extreme'
+                ? 'bg-[#8f2424]/18 text-[#8f2424]'
+                : risk.level === 'danger'
+                  ? 'bg-[#b45309]/18 text-[#9a3412]'
+                  : risk.level === 'caution'
+                    ? 'bg-[#996d12]/16 text-[#7a5200]'
+                    : 'bg-[#1f5c38]/12 text-[#1f5c38]';
             return (
               <div
                 key={port.id}
@@ -196,17 +209,34 @@ export function LedgerTab({ state, data, portId, onHighlightPort, onSailToPort }
               >
                 <div className="flex items-center justify-between gap-1">
                   <span className="font-bold text-[#281e12]">{port.name}</span>
-                  <span className="text-[10px] text-[#6b5638]">
-                    {port.id === portId ? '현재 위치' : visited ? '방문함' : '미방문'}
+                  <span className={`text-[9px] px-1 py-0.5 rounded font-bold ${riskColor}`}>
+                    {risk.label}
                   </span>
                 </div>
-                <div className="text-[10px] text-[#5d4b33] mt-0.5 flex items-center justify-between gap-1">
-                  <span>{port.culture}</span>
-                  {port.availableShips.includes(WORLD_CONSTANTS.GOAL_SHIP_ID) && (
-                    <span className="text-[9px] px-1 rounded bg-[#b8860b]/18 text-[#7a5200] font-bold">
-                      갤리온 조선소
-                    </span>
-                  )}
+                <div className="text-[10px] text-[#5d4b33] mt-0.5 flex flex-wrap items-center justify-between gap-1">
+                  <span>{faction?.shortName ?? port.culture}</span>
+                  <div className="flex items-center gap-1">
+                    {blockade && (
+                      <span className="text-[9px] px-1 rounded bg-[#8f2424] text-[#fff4f2] font-bold">
+                        봉쇄
+                      </span>
+                    )}
+                    {port.isOutlawPort && (
+                      <span className="text-[9px] px-1 rounded bg-[#4b3e37] text-[#ffd97d] font-bold">
+                        무법항
+                      </span>
+                    )}
+                    {!port.isOutlawPort && port.isFreePort && (
+                      <span className="text-[9px] px-1 rounded bg-[#8a6d3b]/20 text-[#5d4214] font-bold">
+                        자유항
+                      </span>
+                    )}
+                    {port.availableShips.includes(WORLD_CONSTANTS.GOAL_SHIP_ID) && (
+                      <span className="text-[9px] px-1 rounded bg-[#b8860b]/18 text-[#7a5200] font-bold">
+                        갤리온
+                      </span>
+                    )}
+                  </div>
                 </div>
                 {visited && origins.length > 0 && (
                   <div className="flex flex-wrap gap-1 mt-1.5">

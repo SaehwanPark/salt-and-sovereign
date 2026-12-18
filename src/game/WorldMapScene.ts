@@ -2,12 +2,16 @@ import Phaser from 'phaser';
 import {
   advanceRouteGuidance,
   advanceSailingStep,
+  checkFalseFlagDetection,
+  computePortRisk,
   computeRouteDistance,
   distance,
   dockAtPort,
   findHostileEncounter,
   findNearestNavigablePoint,
   findPortNearPoint,
+  getActiveBlockadeForPort,
+  getPlayerRelation,
   getVisibleNpcFleets,
   isShipBlocked,
   planSeaRoute,
@@ -134,6 +138,7 @@ export class WorldMapScene extends Phaser.Scene {
   private wakeTimer = 0;
   private uiSyncTimer = 0;
   private lastBumpSoundTime = 0;
+  private lastFlagCheckTime = 0;
   private lastCameraZoom = 1.05;
   private titlePanPhase = 0;
   private elapsedTime = 0;
@@ -209,6 +214,12 @@ export class WorldMapScene extends Phaser.Scene {
       this.clearRouteInternal();
       soundEngine.play('bell');
       this.callbacks.onDock(res.value, portId);
+    } else if (res.error === 'PORT_HOSTILE') {
+      soundEngine.play('alert');
+      this.callbacks.onToast(
+        '적대 항구라 입항이 거부되었습니다! 위장 깃발·무법항(튀니스)/자유항(라구사)·사면을 이용하세요.',
+        'warning',
+      );
     }
   }
 
@@ -412,7 +423,7 @@ export class WorldMapScene extends Phaser.Scene {
       this.textures.addCanvas(`ship_${ship.id}`, shipCanvas);
     }
     // Generate unified NPC fleet textures.
-    for (const kind of ['merchant', 'pirate', 'named_pirate'] as const) {
+    for (const kind of ['merchant', 'navy', 'privateer', 'pirate', 'named_pirate'] as const) {
       this.textures.addCanvas(`npc_${kind}`, buildNpcShipSpriteCanvas(kind));
     }
 
@@ -695,6 +706,12 @@ export class WorldMapScene extends Phaser.Scene {
             this.currentState = res.value;
             soundEngine.play('bell');
             this.callbacks.onDock(res.value, dockId);
+          } else if (res.error === 'PORT_HOSTILE') {
+            soundEngine.play('alert');
+            this.callbacks.onToast(
+              '적대 항구라 입항이 거부되었습니다! 위장 깃발·무법항(튀니스)·사면을 이용하세요.',
+              'warning',
+            );
           }
         } else if (guidance.reachedOpenPoint) {
           this.clearRouteInternal();
@@ -729,11 +746,44 @@ export class WorldMapScene extends Phaser.Scene {
         soundEngine.play('alert');
         this.callbacks.onRescue(step.state, step.rescuedToPortId);
       } else if (!this.interactionPaused && this.speedScale > 0) {
+        // Check false-flag detection near navy patrol fleets once every 1.8s.
+        if (
+          this.currentState.diplomacy.falseFlagFactionId &&
+          this.elapsedTime - this.lastFlagCheckTime >= 1.8
+        ) {
+          for (const f of this.currentState.npcFleets) {
+            if (f.kind !== 'navy') continue;
+            if (
+              distance(this.currentState.ship.x, this.currentState.ship.y, f.x, f.y) <=
+              WORLD_CONSTANTS.FALSE_FLAG_DETECT_RADIUS
+            ) {
+              this.lastFlagCheckTime = this.elapsedTime;
+              const det = checkFalseFlagDetection(this.currentState, f);
+              this.currentState = {
+                ...this.currentState,
+                rngState: det.rngState,
+                diplomacy: det.diplomacy,
+              };
+              if (det.detected) {
+                soundEngine.play('alert');
+                const fn = this.dataRef.factionsById.get(f.factionId)?.shortName ?? '해군';
+                this.callbacks.onToast(
+                  `${fn} 해군에게 위장 깃발이 발각되었습니다! (현상금 +150)`,
+                  'warning',
+                );
+              }
+              break;
+            }
+          }
+        }
+
         const hostile = findHostileEncounter(
           this.currentState.npcFleets,
           this.currentState.ship.x,
           this.currentState.ship.y,
           this.currentState.day,
+          WORLD_CONSTANTS.NPC_ENCOUNTER_RADIUS,
+          this.currentState.diplomacy,
         );
         if (hostile) {
           this.clearRouteInternal();
@@ -796,15 +846,30 @@ export class WorldMapScene extends Phaser.Scene {
       sprite.setPosition(f.x, f.y).setRotation(f.headingRad).setVisible(true);
 
       let label = this.npcLabels.get(f.id);
-      const showLabel = f.kind === 'named_pirate' || this.hoverNpc?.id === f.id;
+      const showLabel =
+        f.kind === 'named_pirate' || f.kind === 'navy' || f.kind === 'privateer' || this.hoverNpc?.id === f.id;
       if (showLabel) {
+        const labelColor =
+          f.kind === 'merchant'
+            ? '#a8f0ea'
+            : f.kind === 'navy'
+              ? '#93c5fd'
+              : f.kind === 'privateer'
+                ? '#fdba74'
+                : f.kind === 'named_pirate'
+                  ? '#ffd97d'
+                  : '#ff9e9e';
+        const labelText =
+          f.kind === 'named_pirate'
+            ? `★ ${f.captainName}`
+            : f.name;
         if (!label) {
           label = this.add
-            .text(f.x, f.y - 22, f.kind === 'named_pirate' ? `★ ${f.captainName}` : f.name, {
+            .text(f.x, f.y - 22, labelText, {
               fontFamily: '"Noto Sans KR", sans-serif',
               fontSize: '10px',
               fontStyle: 'bold',
-              color: f.kind === 'merchant' ? '#a8f0ea' : f.kind === 'named_pirate' ? '#ffd97d' : '#ff9e9e',
+              color: labelColor,
               stroke: '#0b1c2c',
               strokeThickness: 3,
             })
@@ -812,7 +877,7 @@ export class WorldMapScene extends Phaser.Scene {
             .setDepth(19);
           this.npcLabels.set(f.id, label);
         }
-        label.setPosition(f.x, f.y - 20).setVisible(true);
+        label.setText(labelText).setColor(labelColor).setPosition(f.x, f.y - 20).setVisible(true);
       } else if (label) {
         label.setVisible(false);
       }
@@ -954,6 +1019,21 @@ export class WorldMapScene extends Phaser.Scene {
       const isHighlighted =
         this.highlightedPortId === port.id || targetPortId === port.id || isHovered;
       const isVisited = this.currentState.stats.portsVisited.includes(port.id);
+      const faction = this.dataRef.factionsById.get(port.factionId);
+      const factionHex = faction ? parseInt(faction.color.replace('#', ''), 16) : 0x9ab3c4;
+      const blockade = getActiveBlockadeForPort(this.currentState.worldEvents, port.id, this.currentState.day);
+      const isHostile =
+        !port.isFreePort &&
+        !port.isOutlawPort &&
+        getPlayerRelation(this.currentState.diplomacy, port.factionId).standing === 'hostile';
+
+      if (blockade) {
+        g.lineStyle(2.4, 0xd64545, 0.55 + pulse * 0.4);
+        g.strokeCircle(port.x, port.y, 17 + pulse * 6);
+      } else if (isHostile) {
+        g.lineStyle(1.8, 0xe06c64, 0.65);
+        g.strokeCircle(port.x, port.y, 16);
+      }
 
       if (isHighlighted) {
         g.lineStyle(isHovered ? 2.6 : 2.2, 0xffd166, 0.45 + pulse * 0.45);
@@ -967,20 +1047,45 @@ export class WorldMapScene extends Phaser.Scene {
         g.fillCircle(port.x, port.y, WORLD_CONSTANTS.DOCK_RADIUS);
       }
 
-      // Outer brass harbor ring
+      // Outer faction-colored harbor ring
       const ringR = isHovered ? 11 : 9;
       g.fillStyle(0x11273b, 0.92);
       g.fillCircle(port.x, port.y, ringR);
-      g.lineStyle(2.2, isHighlighted ? 0xffd166 : isVisited ? 0xe0b565 : 0x9ab3c4, 0.95);
+      g.lineStyle(
+        2.6,
+        isHighlighted ? 0xffd166 : blockade ? 0xd64545 : isVisited ? factionHex : 0x9ab3c4,
+        0.95,
+      );
       g.strokeCircle(port.x, port.y, ringR);
 
       // Warm harbor lantern dot
-      g.fillStyle(isCanDock || isHovered ? 0xffdf80 : isVisited ? 0xeec16d : 0xc6dae6, 1);
+      g.fillStyle(
+        blockade
+          ? 0xf28482
+          : port.isOutlawPort
+            ? 0xd69e2e
+            : isCanDock || isHovered
+              ? 0xffdf80
+              : isVisited
+                ? 0xeec16d
+                : 0xc6dae6,
+        1,
+      );
       g.fillCircle(port.x, port.y, isHovered ? 5 : 4);
 
       const label = this.portLabels.get(port.id);
       if (label) {
-        label.setColor(isHighlighted ? '#ffd97d' : isCanDock ? '#fff3cc' : '#f0e2c3');
+        const suffix = blockade ? ' [봉쇄]' : port.isOutlawPort ? ' [무법]' : isHostile ? ' [적대]' : '';
+        label.setText(`${port.name}${suffix}`);
+        label.setColor(
+          blockade
+            ? '#ff9e9e'
+            : isHighlighted
+              ? '#ffd97d'
+              : isCanDock
+                ? '#fff3cc'
+                : '#f0e2c3',
+        );
         label.setScale(isHovered ? 1.07 : 1);
       }
     }
@@ -1062,7 +1167,15 @@ export class WorldMapScene extends Phaser.Scene {
       const f = this.hoverNpc;
       const d = distance(this.currentState.ship.x, this.currentState.ship.y, f.x, f.y);
       const roleTag =
-        f.kind === 'merchant' ? '상선' : f.kind === 'named_pirate' ? '네임드 해적' : '해적';
+        f.kind === 'merchant'
+          ? '상선'
+          : f.kind === 'navy'
+            ? '해군'
+            : f.kind === 'privateer'
+              ? '사략선'
+              : f.kind === 'named_pirate'
+                ? '네임드 해적'
+                : '해적';
       const action = d <= 85 ? '클릭: 조우/교전' : '클릭: 추적 항해';
       this.hoverTooltip.setText(`[${roleTag}] ${f.name} (${f.captainName}) — ${action}`);
       this.hoverTooltip.setPosition(f.x, f.y - 28).setOrigin(0.5, 1).setVisible(true);
@@ -1079,8 +1192,13 @@ export class WorldMapScene extends Phaser.Scene {
     const distNm = Math.round(
       distance(this.currentState.ship.x, this.currentState.ship.y, p.x, p.y) * 0.6,
     );
-    const actionText = isCanDock ? '클릭: 즉시 입항' : `클릭: 자동 항해 · 입항 (${distNm}해리)`;
-    this.hoverTooltip.setText(`${p.name} — ${actionText}`);
+    const factionName = this.dataRef.factionsById.get(p.factionId)?.shortName ?? '';
+    const risk = computePortRisk(this.currentState, this.dataRef, p.id);
+    const blockade = getActiveBlockadeForPort(this.currentState.worldEvents, p.id, this.currentState.day);
+    const actionText = isCanDock ? '클릭: 즉시 입항' : `자동 항해 (${distNm}해리)`;
+    this.hoverTooltip.setText(
+      `${p.name} [${factionName}${blockade ? ' · 봉쇄' : ''} · 위험:${risk.label}] — ${actionText}`,
+    );
     const tipBelow = p.y < 140;
     const tipY = tipBelow ? p.y + 44 : p.y - 34;
     this.hoverTooltip.setPosition(p.x, tipY);

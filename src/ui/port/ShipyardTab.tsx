@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import {
   getCabinRefitCost,
   getEffectiveShipStats,
+  getPortTariffAdjustment,
   getRepairQuote,
   getShipTradeInValue,
   getUsedCargo,
@@ -213,7 +214,9 @@ export function ShipyardTab({ state, data, portId, onRepair, onBuyShip, onRefitC
         {data.ships.map((ship) => {
           const isCurrent = ship.id === currentShip.id;
           const isAvailable = port.availableShips.includes(ship.id);
-          const netCost = Math.max(0, ship.price - tradeInValue);
+          const tariff = getPortTariffAdjustment(state, data, portId);
+          const discountedPrice = Math.round(ship.price * (1 - tariff.shipyardDiscountPct / 100));
+          const netCost = Math.max(0, discountedPrice - tradeInValue);
           const cargoBlocks = usedCargo > ship.maxCargo;
           const canBuy = isAvailable && !isCurrent && !cargoBlocks && state.ducats >= netCost;
 
@@ -237,6 +240,11 @@ export function ShipyardTab({ state, data, portId, onRepair, onBuyShip, onRefitC
                     </div>
                     <div className="text-[10px] text-[#6b5638]">
                       {ship.englishName} · Tier {ship.tier}
+                      {tariff.shipyardDiscountPct > 0 && (
+                        <span className="ml-1 text-[#1f5c38] font-bold">
+                          (외교 -{tariff.shipyardDiscountPct}%)
+                        </span>
+                      )}
                     </div>
                   </div>
                   <div className="text-right tabular-nums">

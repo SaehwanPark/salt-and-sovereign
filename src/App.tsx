@@ -12,13 +12,17 @@ import {
   executeBattleAction,
   hireOfficer,
   loadStaticGameData,
+  pardonWithFaction,
   planSeaRoute,
   refitCabins,
   repairShip,
+  resignLetterOfMarque,
   restAtPort,
   sellGood,
+  setFalseFlag,
   setNpcFleetCooldown,
   setSail,
+  signLetterOfMarque,
   WORLD_CONSTANTS,
 } from './core/index.ts';
 import type {
@@ -26,6 +30,7 @@ import type {
   BattleState,
   CabinAllocation,
   CaptureChoice,
+  FactionId,
   GameState,
   GoodId,
   NpcFleetState,
@@ -45,6 +50,7 @@ import {
 } from './storage/saveStorage.ts';
 import { VoyageHud } from './ui/hud/VoyageHud.tsx';
 import { BattleModal } from './ui/modals/BattleModal.tsx';
+import { DiplomacyModal } from './ui/modals/DiplomacyModal.tsx';
 import { EncounterModal } from './ui/modals/EncounterModal.tsx';
 import { HelpCreditsModal } from './ui/modals/HelpCreditsModal.tsx';
 import { SaveLoadModal } from './ui/modals/SaveLoadModal.tsx';
@@ -80,6 +86,13 @@ const ERROR_MESSAGES: Readonly<Record<string, string>> = {
   CARGO_EXCEEDS_CAPACITY: '현재 화물이 새 화물칸 용량을 초과합니다.',
   CREW_EXCEEDS_CAPACITY: '현재 선원이 새 선원실 정원을 초과합니다.',
   INVALID_SLOTS: '선실 총 슬롯 수가 일치하지 않습니다.',
+  PORT_HOSTILE: '적대 항구라 입항이 거부되었습니다! 위장 깃발·무법항(튀니스)·사면을 이용하세요.',
+  HOSTILE_FACTION: '적대 관계인 국가와는 사략 면허를 맺을 수 없습니다.',
+  INSUFFICIENT_REPUTATION: '사략 면허 발급에는 평판 10 이상이 필요합니다.',
+  PARDON_NOT_AVAILABLE: '이 항구에서는 해당 국가 사면을 중개할 수 없습니다 (무법항/자유항 이용).',
+  ALREADY_AT_PEACE: '이미 적대 상태가 아니며 현상금도 없습니다.',
+  NO_MARQUE: '보유 중인 사략 면허가 없습니다.',
+  SAME_FLAG: '이미 동일한 깃발을 게양 중입니다.',
 };
 
 export function App() {
@@ -115,6 +128,7 @@ export function App() {
   const [muted, setMuted] = useState(false);
   const [showSaveModal, setShowSaveModal] = useState(false);
   const [showHelpModal, setShowHelpModal] = useState(false);
+  const [showDiplomacyModal, setShowDiplomacyModal] = useState(false);
   const [encounterFleet, setEncounterFleet] = useState<NpcFleetState | null>(null);
   const [activeBattle, setActiveBattle] = useState<BattleState | null>(null);
   const [highlightedPortId, setHighlightedPortId] = useState<PortId | null>(null);
@@ -228,6 +242,7 @@ export function App() {
       } else if (e.key === 'Escape') {
         if (showSaveModal) setShowSaveModal(false);
         else if (showHelpModal) setShowHelpModal(false);
+        else if (showDiplomacyModal) setShowDiplomacyModal(false);
         else if (!showTitle && portModalOpen && gameState.status.kind === 'docked') {
           setPortModalOpen(false);
         }
@@ -235,7 +250,7 @@ export function App() {
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [gameState.status.kind, portModalOpen, showHelpModal, showSaveModal, showTitle, showToast]);
+  }, [gameState.status.kind, portModalOpen, showDiplomacyModal, showHelpModal, showSaveModal, showTitle, showToast]);
 
   const handleNewGame = useCallback(
     (startPortId: PortId, seed?: number) => {
@@ -500,6 +515,57 @@ export function App() {
     setMuted(soundEngine.toggleMute());
   };
 
+  const handleSetFalseFlag = (factionId: FactionId | null) => {
+    const res = setFalseFlag(gameState, data, factionId);
+    if (!res.ok) {
+      if (res.error !== 'SAME_FLAG') {
+        showToast(ERROR_MESSAGES[res.error] ?? res.error, 'warning');
+      }
+      return;
+    }
+    soundEngine.play('click');
+    commitState(res.value);
+    const label = factionId
+      ? `${data.factionsById.get(factionId)?.shortName ?? factionId} 위장 깃발 게양`
+      : '중립 자유 깃발 게양';
+    showToast(label, factionId ? 'warning' : 'info');
+  };
+
+  const handleSignMarque = (factionId: FactionId) => {
+    const res = signLetterOfMarque(gameState, data, factionId);
+    if (!res.ok) {
+      showToast(ERROR_MESSAGES[res.error] ?? res.error, 'warning');
+      return;
+    }
+    soundEngine.play('fanfare');
+    commitState(res.value);
+    const name = data.factionsById.get(factionId)?.shortName ?? factionId;
+    showToast(`${name} 사략 면허를 발급받았습니다!`, 'gold');
+  };
+
+  const handleResignMarque = () => {
+    const res = resignLetterOfMarque(gameState, data);
+    if (!res.ok) {
+      showToast(ERROR_MESSAGES[res.error] ?? res.error, 'warning');
+      return;
+    }
+    soundEngine.play('click');
+    commitState(res.value);
+    showToast('사략 면허를 반납했습니다.', 'info');
+  };
+
+  const handlePardon = (factionId: FactionId) => {
+    const res = pardonWithFaction(gameState, data, factionId);
+    if (!res.ok) {
+      showToast(ERROR_MESSAGES[res.error] ?? res.error, 'warning');
+      return;
+    }
+    soundEngine.play('coin');
+    commitState(res.value.state);
+    const name = data.factionsById.get(factionId)?.shortName ?? factionId;
+    showToast(`${name} 사면·뇌물 완료! 관계가 중립으로 초기화되었습니다.`, 'gold');
+  };
+
   const handleAvoidEncounter = () => {
     if (!encounterFleet) return;
     const next: GameState = {
@@ -695,6 +761,7 @@ export function App() {
           cameraFollowing={cameraFollowing}
           onSpeedChange={handleSpeedChange}
           onToggleMute={handleToggleMute}
+          onOpenDiplomacy={() => setShowDiplomacyModal(true)}
           onOpenSaveModal={() => setShowSaveModal(true)}
           onOpenHelp={() => setShowHelpModal(true)}
           onDockNearest={() => sceneRef.current?.tryDockNearest()}
@@ -725,6 +792,10 @@ export function App() {
           onRest={handleRest}
           onHireOfficer={handleHireOfficer}
           onDismissOfficer={handleDismissOfficer}
+          onSetFalseFlag={handleSetFalseFlag}
+          onSignMarque={handleSignMarque}
+          onResignMarque={handleResignMarque}
+          onPardon={handlePardon}
           onHighlightPort={handleHighlightPort}
           onSailToPort={handleSailToPortFromLedger}
           onPeekMap={() => setPortModalOpen(false)}
@@ -742,6 +813,14 @@ export function App() {
         />
       )}
       {showHelpModal && <HelpCreditsModal onClose={() => setShowHelpModal(false)} />}
+      {showDiplomacyModal && (
+        <DiplomacyModal
+          state={gameState}
+          data={data}
+          onSetFalseFlag={handleSetFalseFlag}
+          onClose={() => setShowDiplomacyModal(false)}
+        />
+      )}
 
       {/* NPC Encounter Modal */}
       {encounterFleet && !activeBattle && (
