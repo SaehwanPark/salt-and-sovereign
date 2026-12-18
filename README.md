@@ -2,7 +2,27 @@
 
 지중해·대서양·카리브해·서아프리카·인도양 **5대양 22개 항구**를 항해하며 바람을 읽고, 동적 시세 차익·전술 해전·세력 외교·공성·토벌 의뢰를 거쳐 기함 **갤리온**과 궁극의 **동인도 무역선**을 진수하는 브라우저 기반 2D 탑다운 샌드박스 항해 게임입니다.
 
-현재 **Phase 1~4 구현 완료 (`v0.6.0`, 모바일/태블릿 반응형 대응은 보류)** 상태입니다. 기획 배경과 로드맵은 [docs/project-proposal-20261218.md](docs/project-proposal-20261218.md), 변경 이력은 [CHANGELOG.md](CHANGELOG.md)를 참고하세요.
+현재 **Phase 1~4 구현 완료 (`v0.6.0`, 모바일/태블릿 반응형 대응은 보류)** 상태입니다.
+
+- **사용자 매뉴얼 (GitHub Pages)**: [https://saehwanpark.github.io/salt-and-sovereign/](https://saehwanpark.github.io/salt-and-sovereign/)
+- **릴리즈**: [v0.6.0](https://github.com/SaehwanPark/salt-and-sovereign/releases/tag/v0.6.0)
+- **기획 문서 · 변경 이력**: [docs/project-proposal-20261218.md](docs/project-proposal-20261218.md) · [CHANGELOG.md](CHANGELOG.md)
+
+## 스크린샷 (`v0.6.0`)
+
+![소금과 소버린 5대양 항해 화면](docs/screenshots/voyage-map.png)
+
+| 타이틀 화면 | 동적 교역소 |
+| :---: | :---: |
+| ![타이틀 화면](docs/screenshots/title.png) | ![교역소 화면](docs/screenshots/port-trade.png) |
+
+| 조선소 · 선실 개조 | 주점 · 항해사 · 토벌 의뢰 |
+| :---: | :---: |
+| ![조선소 화면](docs/screenshots/port-shipyard.png) | ![주점 화면](docs/screenshots/port-tavern.png) |
+
+| 총독부 · 세력 외교 | 항해 장부 · 22항구 도감 |
+| :---: | :---: |
+| ![총독부 외교 화면](docs/screenshots/port-diplomacy.png) | ![항해 장부 화면](docs/screenshots/port-ledger.png) |
 
 ## 주요 기능 (`v0.6.0`)
 
