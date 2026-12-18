@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Phaser from 'phaser';
 import {
+  abandonHuntQuest,
+  acceptHuntQuest,
   adjustCrew,
   applyBattleResolution,
   assistPortSiege,
@@ -35,6 +37,7 @@ import type {
   FactionId,
   GameState,
   GoodId,
+  HuntQuestId,
   NpcFleetState,
   OfficerId,
   PortId,
@@ -99,6 +102,10 @@ const ERROR_MESSAGES: Readonly<Record<string, string>> = {
   NOT_NEAR_PORT: '항구에 정박하거나 충분히 근접해야 합니다.',
   CANNOT_CAPTURE_PORT: '자유항·무법항 및 비교전 항구는 점령할 수 없습니다.',
   LAST_PORT_PROTECTED: '세력의 마지막 남은 거점 항구는 보호됩니다.',
+  UNKNOWN_QUEST: '의뢰 정보를 찾을 수 없습니다.',
+  QUEST_NOT_AVAILABLE: '현재 수락할 수 없는 의뢰입니다.',
+  QUEST_NOT_ACTIVE: '진행 중인 의뢰가 아닙니다.',
+  MAX_ACTIVE_QUESTS: `동시에 최대 ${WORLD_CONSTANTS.MAX_ACTIVE_QUESTS}건의 의뢰만 추적할 수 있습니다.`,
 };
 
 export function App() {
@@ -572,6 +579,27 @@ export function App() {
     showToast(`${name} 사면·뇌물 완료! 관계가 중립으로 초기화되었습니다.`, 'gold');
   };
 
+  const handleAcceptQuest = (questId: HuntQuestId) => {
+    const res = acceptHuntQuest(gameState, questId);
+    if (!res.ok) {
+      showToast(ERROR_MESSAGES[res.error] ?? res.error, 'warning');
+      return;
+    }
+    soundEngine.play('bell');
+    commitState(res.value);
+    showToast('토벌 의뢰를 수락했습니다! 해도에서 목표 함대를 추적하세요.', 'gold');
+  };
+
+  const handleAbandonQuest = (questId: HuntQuestId) => {
+    const res = abandonHuntQuest(gameState, questId);
+    if (!res.ok) {
+      showToast(ERROR_MESSAGES[res.error] ?? res.error, 'warning');
+      return;
+    }
+    commitState(res.value);
+    showToast('진행 중이던 의뢰를 포기했습니다.', 'info');
+  };
+
   const handleRunBlockade = (portId: PortId) => {
     const res = runBlockade(gameState, data, portId);
     if (!res.ok) {
@@ -827,6 +855,8 @@ export function App() {
           onRest={handleRest}
           onHireOfficer={handleHireOfficer}
           onDismissOfficer={handleDismissOfficer}
+          onAcceptQuest={handleAcceptQuest}
+          onAbandonQuest={handleAbandonQuest}
           onSetFalseFlag={handleSetFalseFlag}
           onSignMarque={handleSignMarque}
           onResignMarque={handleResignMarque}

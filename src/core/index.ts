@@ -11,6 +11,7 @@ export * from './diplomacy/macroAi.ts';
 export * from './world/sailing.ts';
 export * from './world/navigation.ts';
 export * from './world/npcFleets.ts';
+export * from './world/quests.ts';
 export * from './combat/navalBattle.ts';
 export * from './fleet/cabins.ts';
 export * from './fleet/officers.ts';

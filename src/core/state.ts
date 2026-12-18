@@ -5,6 +5,7 @@ import { createInitialWarEvents } from './diplomacy/macroAi.ts';
 import { getDefaultCabins } from './fleet/cabins.ts';
 import { rollTavernOffers } from './fleet/officers.ts';
 import { createInitialNpcFleets } from './world/npcFleets.ts';
+import { refreshQuests } from './world/quests.ts';
 import type { GameState, PortId, ShipId, StaticGameData } from './types.ts';
 
 export interface NewGameOptions {
@@ -47,6 +48,10 @@ export function createInitialGameState(
     data,
   );
   const fleetSeed = createInitialNpcFleets(data, eventSeed.rngState, startPort.x, startPort.y);
+  const questSeed = refreshQuests(
+    { quests: [], nextQuestId: 1, npcFleets: fleetSeed.npcFleets, day: 1 },
+    data,
+  );
 
   const markets = createInitialMarkets(data);
   const startMarket = markets[startPort.id];
@@ -94,6 +99,8 @@ export function createInitialGameState(
     nextRumorId: eventSeed.nextRumorId,
     npcFleets: fleetSeed.npcFleets,
     nextNpcFleetId: fleetSeed.nextNpcFleetId,
+    quests: questSeed.quests,
+    nextQuestId: questSeed.nextQuestId,
     diplomacy,
     status: {
       kind: 'docked',
@@ -112,6 +119,7 @@ export function createInitialGameState(
       bountyPaid: 0,
       portsCaptured: 0,
       blockadesBroken: 0,
+      questsCompleted: 0,
     },
     recentLog: [
       {

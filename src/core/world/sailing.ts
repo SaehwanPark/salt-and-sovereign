@@ -7,6 +7,7 @@ import { advanceMacroFactionAi } from '../diplomacy/macroAi.ts';
 import { getEffectiveShipStats } from '../fleet/cabins.ts';
 import { computeOfficerBonuses, rollTavernOffers } from '../fleet/officers.ts';
 import { advanceNpcFleets, respawnNpcFleetsIfNeeded } from './npcFleets.ts';
+import { refreshQuests } from './quests.ts';
 import { err, ok, WORLD_CONSTANTS } from '../types.ts';
 import type {
   GameState,
@@ -353,6 +354,11 @@ export function advanceSailingStep(
     }
   }
 
+  const questRefreshed = refreshQuests(
+    { quests: state.quests, nextQuestId: state.nextQuestId, npcFleets: nextNpcFleets, day: nextDay },
+    data,
+  );
+
   const nearest = findNearestPort(nextX, nextY, data);
   const canDockPortId =
     nearest && nearest.dist <= WORLD_CONSTANTS.DOCK_RADIUS ? nearest.port.id : null;
@@ -372,6 +378,8 @@ export function advanceSailingStep(
     nextRumorId,
     npcFleets: nextNpcFleets,
     nextNpcFleetId,
+    quests: questRefreshed.quests,
+    nextQuestId: questRefreshed.nextQuestId,
     diplomacy: nextDiplomacy,
     recentLog: nextRecentLog,
     nextLogId,

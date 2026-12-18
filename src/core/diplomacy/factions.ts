@@ -344,7 +344,7 @@ export function isFleetHostileToPlayer(
   diplomacy: DiplomacyState,
 ): boolean {
   if (fleet.kind === 'pirate' || fleet.kind === 'named_pirate') return true;
-  if (fleet.kind === 'merchant') return false;
+  if (fleet.kind === 'merchant' || fleet.kind === 'rival') return false;
 
   const rel = getPlayerRelation(diplomacy, fleet.factionId);
   if (fleet.kind === 'navy') {
@@ -404,6 +404,17 @@ export function describeAttackConsequence(
       label: '해적 토벌 (전 국가 평판 상승)',
       tone: 'gold',
       repChanges: majors.map((f) => ({ factionId: f.id, delta: gain })),
+      bountyDelta: null,
+      revokesMarque: false,
+    };
+  }
+
+  if (fleet.kind === 'rival') {
+    return {
+      legality: 'war_enemy',
+      label: '네임드 라이벌 결투 (의뢰·명성 보상)',
+      tone: 'gold',
+      repChanges: [{ factionId: fleet.factionId, delta: -12 }],
       bountyDelta: null,
       revokesMarque: false,
     };

@@ -1,6 +1,6 @@
 import { useEffect } from 'react';
 import { getActiveBlockadeForPort, getPortOwnerId } from '../../core/index.ts';
-import type { CabinAllocation, FactionId, GameState, GoodId, OfficerId, PortId, ShipId, StaticGameData } from '../../core/index.ts';
+import type { CabinAllocation, FactionId, GameState, GoodId, HuntQuestId, OfficerId, PortId, ShipId, StaticGameData } from '../../core/index.ts';
 import { AnchorIcon, BookIcon, CoinIcon, CrownIcon, GobletIcon, HammerIcon, ShipIcon, WheatIcon } from '../components/Icons.tsx';
 import { DiplomacyTab } from './DiplomacyTab.tsx';
 import { LedgerTab } from './LedgerTab.tsx';
@@ -27,6 +27,8 @@ interface PortOverlayProps {
   readonly onRest: () => void;
   readonly onHireOfficer: (officerId: OfficerId) => void;
   readonly onDismissOfficer: (officerId: OfficerId) => void;
+  readonly onAcceptQuest: (questId: HuntQuestId) => void;
+  readonly onAbandonQuest: (questId: HuntQuestId) => void;
   readonly onSetFalseFlag: (factionId: FactionId | null) => void;
   readonly onSignMarque: (factionId: FactionId) => void;
   readonly onResignMarque: () => void;
@@ -64,6 +66,8 @@ export function PortOverlay({
   onRest,
   onHireOfficer,
   onDismissOfficer,
+  onAcceptQuest,
+  onAbandonQuest,
   onSetFalseFlag,
   onSignMarque,
   onResignMarque,
@@ -233,6 +237,8 @@ export function PortOverlay({
               portId={portId}
               onHireOfficer={onHireOfficer}
               onDismissOfficer={onDismissOfficer}
+              onAcceptQuest={onAcceptQuest}
+              onAbandonQuest={onAbandonQuest}
               onHighlightPort={onHighlightPort}
               onSailToPort={onSailToPort}
             />

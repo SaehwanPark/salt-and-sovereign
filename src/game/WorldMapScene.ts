@@ -424,7 +424,7 @@ export class WorldMapScene extends Phaser.Scene {
       this.textures.addCanvas(`ship_${ship.id}`, shipCanvas);
     }
     // Generate unified NPC fleet textures.
-    for (const kind of ['merchant', 'navy', 'privateer', 'pirate', 'named_pirate'] as const) {
+    for (const kind of ['merchant', 'navy', 'privateer', 'pirate', 'named_pirate', 'rival'] as const) {
       this.textures.addCanvas(`npc_${kind}`, buildNpcShipSpriteCanvas(kind));
     }
 
@@ -866,11 +866,20 @@ export class WorldMapScene extends Phaser.Scene {
       sprite.setPosition(f.x, f.y).setRotation(f.headingRad).setVisible(true);
 
       let label = this.npcLabels.get(f.id);
+      const isQuestTarget = this.currentState.quests.some(
+        (q) => q.status === 'active' && q.targetFleetId === f.id,
+      );
       const showLabel =
-        f.kind === 'named_pirate' || f.kind === 'navy' || f.kind === 'privateer' || this.hoverNpc?.id === f.id;
+        isQuestTarget ||
+        f.kind === 'named_pirate' ||
+        f.kind === 'rival' ||
+        f.kind === 'navy' ||
+        f.kind === 'privateer' ||
+        this.hoverNpc?.id === f.id;
       if (showLabel) {
-        const labelColor =
-          f.kind === 'merchant'
+        const labelColor = isQuestTarget
+          ? '#ffe57f'
+          : f.kind === 'merchant'
             ? '#a8f0ea'
             : f.kind === 'navy'
               ? '#93c5fd'
@@ -878,11 +887,16 @@ export class WorldMapScene extends Phaser.Scene {
                 ? '#fdba74'
                 : f.kind === 'named_pirate'
                   ? '#ffd97d'
-                  : '#ff9e9e';
-        const labelText =
-          f.kind === 'named_pirate'
+                  : f.kind === 'rival'
+                    ? '#e9d5ff'
+                    : '#ff9e9e';
+        const labelText = isQuestTarget
+          ? `◎ ${f.captainName}`
+          : f.kind === 'named_pirate'
             ? `★ ${f.captainName}`
-            : f.name;
+            : f.kind === 'rival'
+              ? `♛ ${f.captainName}`
+              : f.name;
         if (!label) {
           label = this.add
             .text(f.x, f.y - 22, labelText, {
@@ -1196,7 +1210,9 @@ export class WorldMapScene extends Phaser.Scene {
               ? '사략선'
               : f.kind === 'named_pirate'
                 ? '네임드 해적'
-                : '해적';
+                : f.kind === 'rival'
+                  ? '네임드 라이벌'
+                  : '해적';
       const action = d <= 85 ? '클릭: 조우/교전' : '클릭: 추적 항해';
       this.hoverTooltip.setText(`[${roleTag}] ${f.name} (${f.captainName}) — ${action}`);
       this.hoverTooltip.setPosition(f.x, f.y - 28).setOrigin(0.5, 1).setVisible(true);

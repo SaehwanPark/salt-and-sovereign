@@ -3,6 +3,7 @@ import { createInitialDiplomacyState } from '../diplomacy/factions.ts';
 import { getDefaultCabins } from '../fleet/cabins.ts';
 import { rollTavernOffers } from '../fleet/officers.ts';
 import { createInitialNpcFleets } from '../world/npcFleets.ts';
+import { refreshQuests } from '../world/quests.ts';
 import { err, ok, WORLD_CONSTANTS } from '../types.ts';
 import type {
   CabinAllocation,
@@ -15,6 +16,10 @@ import type {
   FactionState,
   GameState,
   GoodId,
+  HuntQuest,
+  HuntQuestId,
+  HuntQuestKind,
+  HuntQuestStatus,
   LedgerEntry,
   LetterOfMarque,
   LogMessage,
@@ -380,6 +385,7 @@ export function validateSaveEnvelope(
     bountyPaid: isFiniteNum(s.stats.bountyPaid) ? Math.round(s.stats.bountyPaid) : 0,
     portsCaptured: isFiniteNum(s.stats.portsCaptured) ? Math.floor(s.stats.portsCaptured) : 0,
     blockadesBroken: isFiniteNum(s.stats.blockadesBroken) ? Math.floor(s.stats.blockadesBroken) : 0,
+    questsCompleted: isFiniteNum(s.stats.questsCompleted) ? Math.floor(s.stats.questsCompleted) : 0,
   };
 
   // Log validation
@@ -519,7 +525,7 @@ export function validateSaveEnvelope(
   const nextRumorId = !isLegacyV1 && isFiniteNum(s.nextRumorId) ? Math.floor(s.nextRumorId) : 1;
 
   const validWpIds = new Set<string>(data.waypoints.nodes.map((n) => n.id));
-  const validFleetKinds = new Set<string>(['merchant', 'navy', 'privateer', 'pirate', 'named_pirate']);
+  const validFleetKinds = new Set<string>(['merchant', 'navy', 'privateer', 'pirate', 'named_pirate', 'rival']);
   let npcFleets: NpcFleetState[] = [];
   let nextNpcFleetId = 1;
   if (!isLegacyV1 && Array.isArray(s.npcFleets)) {
@@ -741,6 +747,59 @@ export function validateSaveEnvelope(
     };
   }
 
+  // Phase 4 dynamic hunt quests validation & additive backfill for older saves.
+  const validQuestKinds = new Set<string>(['legendary_pirate', 'rival_fleet']);
+  const validQuestStatuses = new Set<string>(['available', 'active', 'completed', 'expired']);
+  const loadedQuests: HuntQuest[] = [];
+  if (Array.isArray(s.quests)) {
+    for (const q of s.quests) {
+      if (
+        isRecord(q) &&
+        typeof q.id === 'string' &&
+        typeof q.kind === 'string' &&
+        validQuestKinds.has(q.kind) &&
+        typeof q.title === 'string' &&
+        typeof q.description === 'string' &&
+        typeof q.issuerFactionId === 'string' &&
+        data.factionsById.has(q.issuerFactionId as FactionId) &&
+        typeof q.targetFleetId === 'string' &&
+        typeof q.targetFleetName === 'string' &&
+        typeof q.targetCaptainName === 'string' &&
+        isFiniteNum(q.rewardDucats) &&
+        isFiniteNum(q.rewardRep) &&
+        isFiniteNum(q.createdDay) &&
+        isFiniteNum(q.expiresDay) &&
+        typeof q.status === 'string' &&
+        validQuestStatuses.has(q.status)
+      ) {
+        loadedQuests.push({
+          id: q.id as HuntQuestId,
+          kind: q.kind as HuntQuestKind,
+          title: q.title,
+          description: q.description,
+          issuerFactionId: q.issuerFactionId as FactionId,
+          targetFleetId: q.targetFleetId as NpcFleetId,
+          targetFleetName: q.targetFleetName,
+          targetCaptainName: q.targetCaptainName,
+          rewardDucats: Math.round(q.rewardDucats),
+          rewardRep: Math.round(q.rewardRep),
+          createdDay: Math.floor(q.createdDay),
+          expiresDay: Math.floor(q.expiresDay),
+          status: q.status as HuntQuestStatus,
+        });
+      }
+    }
+  }
+  const qSeed = refreshQuests(
+    {
+      quests: loadedQuests,
+      nextQuestId: isFiniteNum(s.nextQuestId) ? Math.floor(s.nextQuestId) : loadedQuests.length + 1,
+      npcFleets,
+      day: Math.floor(s.day),
+    },
+    data,
+  );
+
   return ok({
     schemaVersion: WORLD_CONSTANTS.SCHEMA_VERSION,
     appVersion: raw.appVersion,
@@ -781,6 +840,8 @@ export function validateSaveEnvelope(
       nextRumorId,
       npcFleets,
       nextNpcFleetId,
+      quests: qSeed.quests,
+      nextQuestId: qSeed.nextQuestId,
       diplomacy,
       status,
       stats,
