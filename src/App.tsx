@@ -54,6 +54,7 @@ import {
   saveToSlot,
 } from './storage/saveStorage.ts';
 import { VoyageHud } from './ui/hud/VoyageHud.tsx';
+import { TutorialChecklist } from './ui/hud/TutorialChecklist.tsx';
 import { BattleModal } from './ui/modals/BattleModal.tsx';
 import { DiplomacyModal } from './ui/modals/DiplomacyModal.tsx';
 import { EncounterModal } from './ui/modals/EncounterModal.tsx';
@@ -148,6 +149,21 @@ export function App() {
   const [activeRoute, setActiveRoute] = useState<ActiveRouteSnapshot | null>(null);
   const [cameraFollowing, setCameraFollowing] = useState(true);
   const [toast, setToast] = useState<ToastState | null>(null);
+  const [tutorialDismissed, setTutorialDismissed] = useState<boolean>(() => {
+    try {
+      return typeof window !== 'undefined' && window.localStorage.getItem('salt_sovereign_tutorial_dismissed') === '1';
+    } catch {
+      return false;
+    }
+  });
+  const handleDismissTutorial = useCallback(() => {
+    setTutorialDismissed(true);
+    try {
+      window.localStorage.setItem('salt_sovereign_tutorial_dismissed', '1');
+    } catch {
+      // Ignore storage quota / privacy mode errors.
+    }
+  }, []);
 
   const canvasHostRef = useRef<HTMLDivElement>(null);
   const sceneRef = useRef<WorldMapScene | null>(null);
@@ -834,6 +850,20 @@ export function App() {
           onFocusShip={handleFocusShip}
           onAdjustZoom={handleAdjustZoom}
           onReopenPort={() => setPortModalOpen(true)}
+        />
+      )}
+
+      {/* Onboarding Tutorial Checklist (non-intrusive, collapsible, dismissible) */}
+      {!showTitle && !tutorialDismissed && !(portModalOpen && gameState.status.kind === 'docked') && (
+        <TutorialChecklist
+          state={gameState}
+          data={data}
+          isDocked={gameState.status.kind === 'docked'}
+          onOpenPortTab={(tab) => {
+            setActiveTab(tab);
+            setPortModalOpen(true);
+          }}
+          onDismiss={handleDismissTutorial}
         />
       )}
 

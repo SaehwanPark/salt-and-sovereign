@@ -564,7 +564,7 @@ export interface GameState {
 }
 
 export const WORLD_CONSTANTS = {
-  APP_VERSION: '0.5.1',
+  APP_VERSION: '0.6.0',
   SCHEMA_VERSION: 4,
   GOAL_SHIP_ID: 'galleon' as ShipId,
   ULTIMATE_SHIP_ID: 'east_indiaman' as ShipId,
