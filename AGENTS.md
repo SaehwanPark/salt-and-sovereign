@@ -1,0 +1,41 @@
+# AGENTS.md — 소금과 소버린 (Salt and Sovereign)
+
+브라우저 기반 2D 탑다운 샌드박스 항해 게임 (기획: [docs/project-proposal-20261218.md](docs/project-proposal-20261218.md), 구 가제: *Age of Free Sails*).
+현재 저장소는 코드 스캐폴딩 이전의 기획·설계 단계다.
+
+## What (구조와 경계)
+
+예정된 소스 경계는 다음과 같다 (제안서 §3.2 기준):
+
+- `src/core/` — 엔진·DOM 비의존 순수 시뮬레이션 로직 (`economy/`, `diplomacy/`, `world/`, `combat/`)
+- `src/game/` — Phaser 3(또는 PixiJS) 렌더링·씬·스프라이트 래퍼 (시뮬레이션 수식 금지)
+- `src/ui/` — React/Svelte + Tailwind 오버레이 UI (교역소, 조선소, 주점, 외교판, HUD, 모달)
+- `src/data/` — 정적 JSON 데이터 (항구, 특산물, 선박, 인물, 세력, 항로 경유지)
+- `CHANGELOG.md` — 변경 이력 및 `a.b.c` 버전 북키핑
+
+## Why (핵심 제약)
+
+- **도메인·타입 주도 + 함수형 코어**: `src/core/`는 부수효과를 분리해 결정론적으로 테스트·재사용 가능하게 유지한다.
+- **스코프 가드레일**: 사용자의 명시적 지시가 없는 한 Phase 1 MVP(지중해 코어 루프) 완성 전에 Phase 2~4 시스템(대규모 해역, 세력 자율 AI 등)을 선제 구현하지 않는다.
+- **검증 비용 절제**: 코드베이스나 런타임 동작에 변화가 없으면 테스트와 CI를 실행하지 않는다.
+- **간결성**: 단일 함수와 단일 파일이 비대해지지 않게 유지하고, 규칙은 한곳(정본 문서)에만 둔다.
+
+## How (작업별 참조 문서)
+
+| 작업 맥락 | 참조 문서 |
+| :--- | :--- |
+| 코드 스타일, 타입/언어 규칙, 패키지 관리자, 테스트 계약 | [docs/engineering/coding-standards.md](docs/engineering/coding-standards.md) |
+| 수직 슬라이스, WIP PR, 이슈 처리, `CHANGELOG.md` 버전 규칙 | [docs/engineering/workflow-and-versioning.md](docs/engineering/workflow-and-versioning.md) |
+| 엔드유저 UI/UX, 양피지·항해도 테마, 무료 애셋 통일성 | [docs/engineering/ui-and-assets.md](docs/engineering/ui-and-assets.md) |
+
+## 재사용 에이전트 스킬 (`.agents/skills/`)
+
+해당 작업을 수행할 때만 관련 스킬을 불러온다.
+
+- `vertical-slice-ship` — 수직 슬라이스/깃헙 이슈의 WIP PR → 푸시 → 문서 동기화 → `CHANGELOG.md` → 머지 워크플로
+- `simulation-core-design` — `src/core/` 순수 도메인 모델·타입·함수형 전이·계약 단위 테스트 설계
+- `data-and-save-schema` — `src/data/` 정적 데이터 참조 무결성 및 저장/내보내기 JSON 스키마 관리
+- `dynamic-economy-model` — 동적 시세 수식, 평균 회귀, 차익 어뷰징 방지, 시세 원인 시각화
+- `diplomacy-faction-ai` — 해군/사략/해적 3파전, 2계층 세력 AI, 진행 불가(Soft-lock) 방지 안전장치
+- `tactical-naval-combat` — 턴제/RTwP 해전, 풍향 보정, 나포·약탈, 선실 개조 규칙
+- `nautical-ui-design` — 데이터 집약적 오버레이 UI의 인지부하 감소, 장르 레퍼런스 적용, 애셋 통일성
