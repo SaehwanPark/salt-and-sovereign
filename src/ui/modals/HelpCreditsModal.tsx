@@ -33,10 +33,10 @@ export function HelpCreditsModal({ onClose }: HelpCreditsModalProps) {
           </div>
 
           <div className="parchment-card rounded-lg p-3">
-            <h3 className="font-bold text-sm mb-1.5">MVP 성장 팁</h3>
+            <h3 className="font-bold text-sm mb-1.5">항해 · 성장 팁</h3>
             <p className="text-[#463621]">
               이베리아(소금·포도주·올리브유) → 이탈리아(목재·유리 공예) → 알렉산드리아(비단·향신료)로 이어지는 장거리 교역이 가장 높은 수익을 냅니다.
-              순풍을 타고 항해하며 식량·식수를 넉넉히 확보해 <strong>캐랙</strong>과 기함 <strong>갤리온</strong>을 건조하세요!
+              순풍을 타고 항해하며 재무관·항해사를 영입하고, 해적 토벌과 사략 면허를 활용해 <strong>캐랙</strong>과 기함 <strong>갤리온</strong>을 건조하세요!
             </p>
           </div>
 
@@ -44,7 +44,7 @@ export function HelpCreditsModal({ onClose }: HelpCreditsModalProps) {
             <h3 className="font-bold text-sm mb-1">애셋 & 크레딧</h3>
             <ul className="space-y-0.5 text-[11px] text-[#5d4b33]">
               <li>• 해도 · 선박 스프라이트 · 아이콘: 인라인 SVG 및 HTML5 Canvas 절차적 생성 (자체 제작, 라이선스 제한 없음)</li>
-              <li>• 환경음 · 효과음: Web Audio API 실시간 합성 (파도, 돛, 입항 종, 금화, 수리)</li>
+              <li>• 환경음 · 효과음: Web Audio API 실시간 합성 (파도, 돛, 입항 종, 금화, 수리, 포격, 백병전, 팡파르)</li>
               <li>• 서체: Cinzel, Noto Serif KR, Noto Sans KR (Google Fonts / SIL OFL)</li>
               <li>• 엔진: Phaser 3, React, Tailwind CSS, TypeScript, Vite</li>
             </ul>

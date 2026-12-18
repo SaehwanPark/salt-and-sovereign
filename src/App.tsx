@@ -846,7 +846,7 @@ export function App() {
       {/* Subtle indicator when ?playtest=1 mode is active */}
       {playtestConfig.enabled && (
         <div
-          className="fixed top-14 right-3 z-50 px-2.5 py-0.5 rounded-full text-[10px] font-bold tracking-wider uppercase bg-[#0d3b3e]/90 text-[#b7f3ec] border border-[#5ec2b7]/70 pointer-events-none select-none shadow"
+          className="fixed bottom-11 right-3 z-50 px-2.5 py-0.5 rounded-full text-[10px] font-bold tracking-wider uppercase bg-[#0d3b3e]/90 text-[#b7f3ec] border border-[#5ec2b7]/70 pointer-events-none select-none shadow"
           title={`Playtest bridge active (${playtestConfig.visibility})`}
         >
           PLAYTEST · {playtestConfig.visibility}
@@ -856,7 +856,7 @@ export function App() {
       {/* Floating toast notification */}
       {toast && (
         <div
-          className={`fixed bottom-11 left-1/2 -translate-x-1/2 z-50 px-4 py-1.5 rounded-full text-xs font-bold shadow-xl border pointer-events-none transition ${
+          className={`fixed top-16 left-1/2 -translate-x-1/2 z-50 px-4 py-1.5 rounded-full text-xs font-bold shadow-xl border pointer-events-none transition ${
             toast.tone === 'gold'
               ? 'bg-[#2a1f0a]/95 text-[#ffe18c] border-[#e9c46a]'
               : toast.tone === 'warning'

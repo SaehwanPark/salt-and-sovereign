@@ -637,13 +637,21 @@ export function pardonWithFaction(
 }
 
 /**
- * Deterministic detection check when sailing near a hostile navy fleet while flying a false flag.
+ * Deterministic detection check when sailing near a navy fleet while flying a false flag.
+ * Only inspects when the navy is hostile to the player OR at war with the hoisted false flag;
+ * friendly/neutral navies never punish their own or non-enemy colors.
  */
 export function checkFalseFlagDetection(
   state: GameState,
   navyFleet: NpcFleetState,
 ): { readonly detected: boolean; readonly rngState: number; readonly diplomacy: DiplomacyState } {
-  if (!state.diplomacy.falseFlagFactionId || navyFleet.kind !== 'navy') {
+  const flag = state.diplomacy.falseFlagFactionId;
+  if (!flag || navyFleet.kind !== 'navy') {
+    return { detected: false, rngState: state.rngState, diplomacy: state.diplomacy };
+  }
+  const rel = getPlayerRelation(state.diplomacy, navyFleet.factionId);
+  const flagIsEnemy = areFactionsAtWar(state.diplomacy, flag, navyFleet.factionId);
+  if (rel.standing !== 'hostile' && !flagIsEnemy) {
     return { detected: false, rngState: state.rngState, diplomacy: state.diplomacy };
   }
   const dist = distance(state.ship.x, state.ship.y, navyFleet.x, navyFleet.y);

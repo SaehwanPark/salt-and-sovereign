@@ -1,4 +1,12 @@
-import type { GoodId, PortId, ShipId } from '../core/index.ts';
+import type {
+  CaptureChoice,
+  FactionId,
+  GoodId,
+  NpcFleetId,
+  OfficerId,
+  PortId,
+  ShipId,
+} from '../core/index.ts';
 import { PlaytestSession } from './session.ts';
 import type {
   PlaytestVisibility,
@@ -8,7 +16,7 @@ import type {
 
 export const MCP_PROTOCOL_VERSION = '2024-11-05';
 export const MCP_SERVER_NAME = 'salt-and-sovereign-playtest';
-export const MCP_SERVER_VERSION = '0.3.0';
+export const MCP_SERVER_VERSION = '0.5.0';
 
 export interface JsonRpcRequest {
   readonly jsonrpc: '2.0';
@@ -106,7 +114,7 @@ export const PLAYTEST_MCP_TOOLS: readonly McpToolDefinition[] = [
         },
         goodId: {
           type: 'string',
-          description: 'Good ID (salt, grain, timber, olive_oil, wine, glassware, silk, spice).',
+          description: 'Good ID (salt, grain, timber, olive_oil, wine, glass, silk, spices).',
         },
         quantity: {
           description: 'Positive integer quantity, or "max" (buy) / "all" (sell).',
@@ -182,8 +190,97 @@ export const PLAYTEST_MCP_TOOLS: readonly McpToolDefinition[] = [
           type: 'number',
           description: 'Pause voyage if remaining food or water days fall to or below this value (default 2).',
         },
+        autoAvoidEncounters: {
+          type: 'boolean',
+          description: 'If true, automatically avoid hostile NPC encounters during fast-forward (default false).',
+        },
       },
       required: ['portId'],
+    },
+  },
+  {
+    name: 'playtest_tavern',
+    description: 'Hire or dismiss an officer at the docked port tavern.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        action: { type: 'string', enum: ['hire_officer', 'dismiss_officer'] },
+        officerId: { type: 'string', description: 'Officer ID.' },
+      },
+      required: ['action', 'officerId'],
+    },
+  },
+  {
+    name: 'playtest_cabins',
+    description: 'Refit ship cabin allocation (cargo, guns, quarters) at a docked port.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        cargo: { type: 'number' },
+        guns: { type: 'number' },
+        quarters: { type: 'number' },
+      },
+      required: ['cargo', 'guns', 'quarters'],
+    },
+  },
+  {
+    name: 'playtest_diplomacy',
+    description: 'Manage false flag, letters of marque, or pardon/bribe with a major faction.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        action: {
+          type: 'string',
+          enum: ['set_false_flag', 'sign_marque', 'resign_marque', 'pardon'],
+        },
+        factionId: {
+          type: 'string',
+          description: 'Target faction ID (omit or null for neutral flag).',
+        },
+      },
+      required: ['action'],
+    },
+  },
+  {
+    name: 'playtest_encounter',
+    description: 'Initiate an encounter with a visible NPC fleet, or engage/avoid the active encounter.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        action: { type: 'string', enum: ['initiate', 'engage', 'avoid'] },
+        fleetId: { type: 'string', description: 'Required when action="initiate".' },
+      },
+      required: ['action'],
+    },
+  },
+  {
+    name: 'playtest_battle',
+    description: 'Execute a turn-based tactical naval battle action or finish a concluded battle.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        type: {
+          type: 'string',
+          enum: [
+            'move_forward',
+            'turn_left',
+            'turn_right',
+            'broadside_port',
+            'broadside_starboard',
+            'board',
+            'brace',
+            'flee',
+            'end_turn',
+            'finish',
+          ],
+        },
+        captureChoice: {
+          type: 'string',
+          enum: ['keep_ship', 'sell_prize'],
+          description: 'Used when type="finish" after victory_captured.',
+        },
+      },
+      required: ['type'],
     },
   },
   {
@@ -237,7 +334,7 @@ export const PLAYTEST_MCP_TOOLS: readonly McpToolDefinition[] = [
   {
     name: 'playtest_save_roundtrip',
     description:
-      'Export the current state using the versioned save schema (v1), validate/parse it back, and optionally reload it.',
+      'Export the current state using the versioned save schema (v3), validate/parse it back, and optionally reload it.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -412,10 +509,118 @@ export function callPlaytestTool(
       const autoAdvance = asBoolean(args.autoAdvance);
       const maxDays = asFiniteNumber(args.maxDays);
       const stopOnLowSupplyDays = asFiniteNumber(args.stopOnLowSupplyDays);
+      const autoAvoidEncounters = asBoolean(args.autoAvoidEncounters);
       const outcome = session.sailToPort(portId as PortId, {
         ...(autoAdvance !== undefined ? { autoAdvance } : {}),
         ...(maxDays !== undefined ? { maxDays } : {}),
         ...(stopOnLowSupplyDays !== undefined ? { stopOnLowSupplyDays } : {}),
+        ...(autoAvoidEncounters !== undefined ? { autoAvoidEncounters } : {}),
+      });
+      return mcpTextResult(outcome, !outcome.ok);
+    }
+
+    case 'playtest_tavern': {
+      const action = asString(args.action);
+      const officerId = asString(args.officerId);
+      if (!officerId || (action !== 'hire_officer' && action !== 'dismiss_officer')) {
+        return mcpTextResult(
+          { ok: false, error: 'INVALID_ARGS', summary: 'action and officerId are required.' },
+          true,
+        );
+      }
+      const outcome =
+        action === 'hire_officer'
+          ? session.hireOfficer(officerId as OfficerId)
+          : session.dismissOfficer(officerId as OfficerId);
+      return mcpTextResult(outcome, !outcome.ok);
+    }
+
+    case 'playtest_cabins': {
+      const cargo = asFiniteNumber(args.cargo);
+      const guns = asFiniteNumber(args.guns);
+      const quarters = asFiniteNumber(args.quarters);
+      if (cargo === undefined || guns === undefined || quarters === undefined) {
+        return mcpTextResult(
+          { ok: false, error: 'INVALID_ARGS', summary: 'cargo, guns, and quarters are required.' },
+          true,
+        );
+      }
+      const outcome = session.refitCabins({ cargo, guns, quarters });
+      return mcpTextResult(outcome, !outcome.ok);
+    }
+
+    case 'playtest_diplomacy': {
+      const action = asString(args.action);
+      if (
+        action !== 'set_false_flag' &&
+        action !== 'sign_marque' &&
+        action !== 'resign_marque' &&
+        action !== 'pardon'
+      ) {
+        return mcpTextResult(
+          { ok: false, error: 'INVALID_ARGS', summary: 'Invalid diplomacy action.' },
+          true,
+        );
+      }
+      const factionId = args.factionId === null ? null : (asString(args.factionId) as FactionId | undefined);
+      const outcome = session.diplomacyAction(action, factionId);
+      return mcpTextResult(outcome, !outcome.ok);
+    }
+
+    case 'playtest_encounter': {
+      const action = asString(args.action);
+      if (action !== 'initiate' && action !== 'engage' && action !== 'avoid') {
+        return mcpTextResult(
+          { ok: false, error: 'INVALID_ARGS', summary: 'Invalid encounter action.' },
+          true,
+        );
+      }
+      const fleetId = asString(args.fleetId) as NpcFleetId | undefined;
+      const outcome = session.encounterAction(action, fleetId);
+      return mcpTextResult(outcome, !outcome.ok);
+    }
+
+    case 'playtest_battle': {
+      const type = asString(args.type);
+      const valid = [
+        'move_forward',
+        'turn_left',
+        'turn_right',
+        'broadside_port',
+        'broadside_starboard',
+        'board',
+        'brace',
+        'flee',
+        'end_turn',
+        'finish',
+      ];
+      if (!type || !valid.includes(type)) {
+        return mcpTextResult(
+          { ok: false, error: 'INVALID_ARGS', summary: 'Invalid battle action type.' },
+          true,
+        );
+      }
+      if (type === 'finish') {
+        const choice = asString(args.captureChoice);
+        const captureChoice: CaptureChoice | undefined =
+          choice === 'keep_ship' || choice === 'sell_prize' ? choice : undefined;
+        const outcome = session.battleAction({
+          type: 'finish',
+          ...(captureChoice ? { captureChoice } : {}),
+        });
+        return mcpTextResult(outcome, !outcome.ok);
+      }
+      const outcome = session.battleAction({
+        type: type as
+          | 'move_forward'
+          | 'turn_left'
+          | 'turn_right'
+          | 'broadside_port'
+          | 'broadside_starboard'
+          | 'board'
+          | 'brace'
+          | 'flee'
+          | 'end_turn',
       });
       return mcpTextResult(outcome, !outcome.ok);
     }

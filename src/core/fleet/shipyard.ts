@@ -252,6 +252,14 @@ export function restAtPort(
     rngState = evStep.rngState;
     nextEventId = evStep.nextEventId;
     nextRumorId = evStep.nextRumorId;
+    if (evStep.spawnedEvent) {
+      extraLogs.push({
+        id: nextLogId++,
+        day: nextDay,
+        text: `[소식] ${evStep.spawnedEvent.description}`,
+        tone: evStep.spawnedEvent.priceMultiplier > 1 ? 'warning' : 'gold',
+      });
+    }
     if (nextDay - tavernRefreshDay >= WORLD_CONSTANTS.TAVERN_REFRESH_DAYS) {
       const rolled = rollTavernOffers(data, rngState, state.hiredOfficerIds);
       tavernOffersByPort = rolled.offers;
@@ -283,12 +291,15 @@ export function restAtPort(
     nextNpcFleetId = aiStep.nextNpcFleetId;
     rngState = aiStep.rngState;
     privateersConverted += aiStep.privateersConvertedDelta;
-    extraLogs = aiStep.logMessages.map((m) => ({
-      id: nextLogId++,
-      day: nextDay,
-      text: m.text,
-      tone: m.tone,
-    }));
+    extraLogs = [
+      ...aiStep.logMessages.map((m) => ({
+        id: nextLogId++,
+        day: nextDay,
+        text: m.text,
+        tone: m.tone,
+      })),
+      ...extraLogs,
+    ];
   }
 
   return ok({

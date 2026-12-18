@@ -606,6 +606,17 @@ function estimateLedgerBulkPayout(
   qty: number,
 ): number {
   const estBasePrice = Math.max(2, Math.round(goodBasePrice * targetMultiplier));
+  const stockMul = computeStockMultiplier(targetEntry.stock, targetStock);
+  const baseUnitSell = Math.max(
+    1,
+    Math.round(estBasePrice * stockMul * WORLD_CONSTANTS.SELL_SPREAD),
+  );
+  // Preserve observed season/event/blockade multiplier baked into the ledger snapshot.
+  const observedFactor = clamp(
+    targetEntry.sellPrice / Math.max(1, baseUnitSell),
+    WORLD_CONSTANTS.FINAL_MIN_MULTIPLIER,
+    WORLD_CONSTANTS.FINAL_MAX_MULTIPLIER,
+  );
   const fakeEntry: MarketEntry = {
     stock: targetEntry.stock,
     targetStock,
@@ -613,7 +624,8 @@ function estimateLedgerBulkPayout(
     isOrigin: targetEntry.cause === 'origin',
     history: [],
   };
-  return quoteBulkSell(fakeEntry, qty);
+  const rawPayout = quoteBulkSell(fakeEntry, qty);
+  return rawPayout > 0 ? Math.round(rawPayout * observedFactor) : 0;
 }
 
 /**

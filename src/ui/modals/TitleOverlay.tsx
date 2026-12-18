@@ -34,8 +34,8 @@ export function TitleOverlay({ data, hasSave, onNewGame, onContinue }: TitleOver
           소금과 소버린
         </h1>
         <p className="text-xs sm:text-sm text-[#cbdbe5] mt-2.5 leading-relaxed">
-          지중해 10개 항구를 항해하며 바람을 읽고, 시세 차익으로 부를 쌓아
-          <br className="hidden sm:block" /> 기함 <strong className="text-[#ffe295]">갤리온</strong>을 진수하세요.
+          지중해 10개 항구와 살아있는 세력들 사이를 항해하며
+          <br className="hidden sm:block" /> 교역·해전·외교로 부를 쌓아 기함 <strong className="text-[#ffe295]">갤리온</strong>을 진수하세요.
         </p>
 
         {/* Starting port selection */}
@@ -90,7 +90,7 @@ export function TitleOverlay({ data, hasSave, onNewGame, onContinue }: TitleOver
         </div>
 
         <p className="text-[10px] text-[#8fa9ba] mt-5">
-          Phase 1 MVP · v{WORLD_CONSTANTS.APP_VERSION} · 지중해 코어 루프 (마우스 항해 · 동적 교역 · 조선소 · 저장)
+          v{WORLD_CONSTANTS.APP_VERSION} · 지중해 샌드박스 (항해 · 동적 경제 · 전술 해전 · 인물 · 세력 외교)
         </p>
       </div>
     </div>

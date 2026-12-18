@@ -121,7 +121,7 @@ export function BattleModal({ battle, data, onAction, onFinish }: BattleModalPro
           </div>
           <div className="flex items-center gap-3 text-xs">
             <span className="px-2 py-0.5 rounded bg-[#0c2135] border border-[#c89f52]/50 text-[#ffe396]">
-              풍향: {windLabel} (순풍 +1칸 · +12% 명중)
+              풍향: {windLabel} (순풍 +1칸 · +12% 피해)
             </span>
             {isPlayerTurn && (
               <span className="px-2 py-0.5 rounded bg-[#c89f52]/20 border border-[#e9c46a] text-[#fff4d4] font-bold tabular-nums">
@@ -288,40 +288,49 @@ export function BattleModal({ battle, data, onAction, onFinish }: BattleModalPro
                     </div>
                   </>
                 )}
-                {battle.phase.kind === 'victory_captured' && (
-                  <>
-                    <div className="font-serif-kr font-bold text-base text-[#7a5200]">
-                      나포 성공! {data.shipsById.get(battle.phase.capturedShipId)?.name ?? battle.phase.capturedShipId} 확보
-                    </div>
-                    <p className="text-[#463621] tabular-nums">
-                      약탈 금화: <strong>+{battle.phase.loot.ducats.toLocaleString()} 두카트</strong>
-                      {Object.keys(battle.phase.loot.cargo).length > 0 && (
-                        <>
-                          {' '}· 화물:{' '}
-                          {Object.entries(battle.phase.loot.cargo)
-                            .map(([gid, q]) => `${data.goodsById.get(gid as GoodId)?.name ?? gid} ${q}`)
-                            .join(', ')}
-                        </>
+                {battle.phase.kind === 'victory_captured' && (() => {
+                  const prizeDef = data.shipsById.get(battle.phase.capturedShipId);
+                  return (
+                    <>
+                      <div className="font-serif-kr font-bold text-base text-[#7a5200]">
+                        나포 성공! {prizeDef?.name ?? battle.phase.capturedShipId} 확보
+                      </div>
+                      <p className="text-[#463621] tabular-nums">
+                        약탈 금화: <strong>+{battle.phase.loot.ducats.toLocaleString()} 두카트</strong>
+                        {Object.keys(battle.phase.loot.cargo).length > 0 && (
+                          <>
+                            {' '}· 화물:{' '}
+                            {Object.entries(battle.phase.loot.cargo)
+                              .map(([gid, q]) => `${data.goodsById.get(gid as GoodId)?.name ?? gid} ${q}`)
+                              .join(', ')}
+                          </>
+                        )}
+                      </p>
+                      {prizeDef && (
+                        <div className="rounded bg-[#dfd0ae]/55 border border-[#8a6d3b]/25 px-2.5 py-1.5 text-[11px] text-[#463621] tabular-nums">
+                          나포선 제원: 적재 <strong>{prizeDef.maxCargo}</strong> · 내구 <strong>{prizeDef.maxHull}</strong> · 기본 포문 <strong>{prizeDef.baseCannons}</strong> · 항속 <strong>{prizeDef.speed}</strong>
+                          <span className="ml-1.5 text-[10px] text-[#6b5638]">(초과 화물은 자동 현금 정산)</span>
+                        </div>
                       )}
-                    </p>
-                    <div className="flex flex-wrap gap-2">
-                      <button
-                        type="button"
-                        onClick={() => onFinish('sell_prize')}
-                        className="brass-btn px-4 py-2 rounded font-bold cursor-pointer tabular-nums"
-                      >
-                        나포선 즉시 매각 (+{battle.phase.loot.prizeShipValue.toLocaleString()})
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => onFinish('keep_ship')}
-                        className="navy-btn px-4 py-2 rounded font-bold cursor-pointer"
-                      >
-                        새 기함으로 편입 (기존선 보상판매)
-                      </button>
-                    </div>
-                  </>
-                )}
+                      <div className="flex flex-wrap gap-2">
+                        <button
+                          type="button"
+                          onClick={() => onFinish('sell_prize')}
+                          className="brass-btn px-4 py-2 rounded font-bold cursor-pointer tabular-nums"
+                        >
+                          나포선 즉시 매각 (+{battle.phase.loot.prizeShipValue.toLocaleString()})
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => onFinish('keep_ship')}
+                          className="navy-btn px-4 py-2 rounded font-bold cursor-pointer"
+                        >
+                          새 기함으로 편입 (기존선 보상판매)
+                        </button>
+                      </div>
+                    </>
+                  );
+                })()}
                 {battle.phase.kind === 'fled' && (
                   <>
                     <div className="font-serif-kr font-bold text-base text-[#1b3a54]">철수 성공</div>
