@@ -1,19 +1,19 @@
 # AGENTS.md — 소금과 소버린 (Salt and Sovereign)
 
 브라우저 기반 2D 탑다운 샌드박스 항해 게임 (기획: [docs/project-proposal-20261218.md](docs/project-proposal-20261218.md), 구 가제: *Age of Free Sails*).
-현재 저장소는 **Phase 1 MVP(지중해 코어 루프, v0.3.0)** 및 **Phase 2(동적 경제·해전·인물·NPC 함대, v0.4.0)** 구현이 완료된 상태다.
+현재 저장소는 **Phase 1 MVP(지중해 코어 루프, v0.3.0)**, **Phase 2(동적 경제·해전·인물·NPC 함대, v0.4.0)**, **Phase 3(살아있는 세계·세력 AI·외교, v0.5.0)** 구현이 완료된 상태다.
 
 ## What (구조와 경계)
 
 소스 경계는 다음과 같다:
 
-- `src/core/` — 엔진·DOM 비의존 순수 시뮬레이션 로직 (`data/`, `economy/`, `fleet/`, `world/`, `combat/`, `save/`)
+- `src/core/` — 엔진·DOM 비의존 순수 시뮬레이션 로직 (`data/`, `economy/`, `diplomacy/`, `fleet/`, `world/`, `combat/`, `save/`)
 - `src/game/` — Phaser 3 렌더링·씬·해도/선박/NPC 절차적 텍스처 래퍼 (시뮬레이션 수식 금지)
 - `src/ui/` — React + Tailwind v4 오버레이 UI (`port/`, `hud/`, `modals/`, `components/`)
 - `src/audio/` — Web Audio API 절차적 환경음·효과음 합성
 - `src/storage/` — `localStorage` 및 JSON Export/Import 어댑터
 - `src/playtest/` — 자율 플레이테스트 세션·MCP JSON-RPC 2.0 핸들러·`?playtest=1` 브라우저 브리지
-- `src/data/` — 정적 JSON 데이터 (해역 `regions.json`, 항구 10, 교역품 8, 선박 5, 항해사 8, 해상 경유지 그래프, 해안선 폴리곤)
+- `src/data/` — 정적 JSON 데이터 (해역 `regions.json`, 세력 `factions.json` 8종, 항구 10, 교역품 8, 선박 5, 항해사 8, 해상 경유지 그래프, 해안선 폴리곤)
 - `scripts/` — MCP stdio 서버 실행·번들 스크립트 (`build-mcp.mjs`, `playtest-mcp.mjs`)
 - `tests/` — Vitest 기반 코어 계약 단위 테스트
 - `CHANGELOG.md` — 변경 이력 및 `a.b.c` 버전 북키핑
@@ -33,7 +33,7 @@ npm run mcp:playtest # 자율 플레이테스트 MCP stdio 서버 실행 (--mode
 ## Why (핵심 제약)
 
 - **도메인·타입 주도 + 함수형 코어**: `src/core/`는 부수효과를 분리해 결정론적으로 테스트·재사용 가능하게 유지한다.
-- **스코프 가드레일**: 사용자의 명시적 지시가 없는 한 Phase 3~4 시스템(대규모 해역, 세력 자율 AI, 해군/사략 외교 등)을 선제 구현하지 않는다.
+- **스코프 가드레일**: 사용자의 명시적 지시가 없는 한 Phase 4 시스템(대규모 해역 확장, 항구 점령/공성, 동적 퀘스트 등)을 선제 구현하지 않는다.
 - **검증 비용 절제**: 코드베이스나 런타임 동작에 변화가 없으면 테스트와 CI를 실행하지 않는다.
 - **간결성**: 단일 함수와 단일 파일이 비대해지지 않게 유지하고, 규칙은 한곳(정본 문서)에만 둔다.
 

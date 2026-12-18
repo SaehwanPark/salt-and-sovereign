@@ -1,9 +1,9 @@
 {
   "name": "salt-and-sovereign",
   "private": true,
-  "version": "0.4.0",
+  "version": "0.5.0",
   "type": "module",
-  "description": "Browser-based 2D top-down sandbox sailing game — Phase 2 Dynamic Economy, Combat & Officers",
+  "description": "Browser-based 2D top-down sandbox sailing game — Phase 3 Living World, Faction AI & Diplomacy",
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",

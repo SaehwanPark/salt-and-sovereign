@@ -2,6 +2,29 @@
 
 소금과 소버린(Salt and Sovereign)의 변경 이력이다. 버전 규칙(`a.b.c`)은 [docs/engineering/workflow-and-versioning.md](docs/engineering/workflow-and-versioning.md)를 따른다.
 
+## [0.5.0] — 2026-12-18
+
+### Added
+- **Phase 3: 세력 데이터 · 외교 코어 · 거시 Utility AI (`src/data/factions.json`, `src/core/diplomacy/`)**:
+  - 지중해 메이저 세력 6곳(`포르투갈·에스파냐·프랑스·제노바·베네치아·이집트`) 및 비메이저 2곳(`자유무역 도시·바르바리 무법단`) 데이터와 항구 관할(`factionId`, `isFreePort`, `isOutlawPort`) 매핑 추가. `validateStaticGameData`에서 최소 1곳 이상의 자유항/무법항 존재 불변식을 강제.
+  - 순수 외교 규칙(`factions.ts`): 세력 간 관계(`war | peace | alliance`), 플레이어 평판(`-100..+100`)·현상금·등급(`적대/중립/우호/동맹`), 동맹/우호 관세 및 건조 할인(동일 항구 즉시 차익 방지 불변식 유지), **사략 면허(계약/반납/배신 박탈)**, **위장 깃발(적대 항구 밀수 입항 및 해군 순찰선 발각 판정)**, **무법항(`튀니스`)·자유항(`라구사`) 입항 및 사면·뇌물(Soft-lock 방지 3장치)**, 항로·항구 위험도 산출(`computePortRisk`).
+  - 2계층 거시 전략 AI(`macroAi.ts`): 매 5일 주기로 국고·해군력·영지 수·외교 점수를 평가해 전쟁 선포·종전·사략함대 발급·항구 봉쇄·해적 토벌·동맹을 결정론적으로 결정. **종전 시 실직한 NPC 사략함대가 해적으로 자동 전향**하는 창발적 규칙 포함.
+- **해군/사략/해적 피아식별(IFF) & 전쟁·봉쇄 경제 연동 (`src/core/world/npcFleets.ts`, `combat/navalBattle.ts`, `economy/`)**:
+  - 필드 NPC 함대를 `merchant | navy | privateer | pirate | named_pirate` 5종(초기 17척)으로 확장하고 모든 함대에 `factionId` 부여. 사략함대는 고용국과 전쟁 중인 국가의 선박만 합법 표적으로 선택.
+  - 조우 시 교전 외교 파장(해적 토벌 시 전 메이저 평판 상승, 합법 사략 시 고용국 평판 상승, 불법 공격 시 즉각 적대·현상금 부과) 미리보기 및 전투 결산 반영.
+  - `war`·`blockade` 월드 이벤트가 항구 시세와 항로 위험도에 즉시 반영(초기 에스파냐·프랑스 전쟁 징발 포함).
+- **총독부 · 외교 UI & 지도 시각화 (`src/ui/port/DiplomacyTab.tsx`, `src/ui/modals/DiplomacyModal.tsx`, `src/game/WorldMapScene.ts`)**:
+  - 항구 `[6] 총독부 · 외교` 탭 신설: 항구 관할/관세/위험도 배너, 위장 깃발 전환 바, 6개 메이저 세력 외교 카드(사략 면허·사면/뇌물), 6×6 세력 관계표, 최근 거시 AI 동향 로그.
+  - 항해 중 상단 HUD `외교` 모달 버튼 및 `위장` 배지, 교역소 관세 배지, 조선소 외교 건조 할인 표시, 장부 위험도/무법항/자유항/봉쇄 배지 추가.
+  - 해도 내 해군/사략선 절차적 스프라이트, 세력색 항구 링, `[봉쇄]`/`[무법]`/`[적대]` 라벨, 미니맵 접촉 색상, 모노그램 문장(`PT·ES·FR·GN·VN·EG·FA·PX`) 적용.
+- **세이브 스키마 v3 (`src/core/save/schema.ts`)**:
+  - `SCHEMA_VERSION`을 `3`으로 올리고 기존 `v1` 및 `v2` 세이브를 무손실 변환(`diplomacy`, 함대 `factionId`, `war`/`blockade` 이벤트, `privateersConverted`/`bountyPaid` 통계 백필)하는 마이그레이션 추가.
+
+### Verified
+- `npm run typecheck`, `npm run lint` (0 errors, 0 warnings), `npm run test` (**56/56**, 신규 Phase 3 외교·IFF·AI·전향·소프트락 방지·v3 마이그레이션 계약 테스트 8건 + 90/90 항구 쌍 실항해 계약 포함), `npm run build`, `npm run mcp:build` 통과.
+- 헤드리스 Chromium E2E(`?playtest=1&mode=inspector&port=tunis&seed=2026`) 및 스크린샷 검수 통과: 콘솔·런타임 에러 0건, 초기 함대 17척, 외교 탭 6×6 관계표 및 모노그램 문장 렌더링, 위장 깃발 HUD 배지, 장부 위험도·관세 표시, 출항 후 4x 항해 및 해상 외교 모달 동작 확인.
+- PR #9(`feat/phase3-factions-diplomacy-core`), PR #10(`feat/phase3-diplomacy-ui-and-map`) 병합 완료.
+
 ## [0.4.0] — 2026-12-18
 
 ### Added
